@@ -1,5 +1,48 @@
 import type { ObstacleBox, WalkRect } from './types';
 
+export const MEZZANINE_HEIGHT = 2.0;
+
+export const OPS_MEZZ_BOUNDS = {
+  minX: 3.05,
+  maxX: 11.5,
+  minZ: -15.0,
+  maxZ: -10.75,
+} as const;
+
+export const STAIR_BOUNDS = {
+  minX: 3.14,
+  maxX: 4.64,
+  bottomZ: -7.75,
+  topZ: -10.75,
+} as const;
+
+/**
+ * Returns the walkable floor height Y at world position (x, z):
+ * - 2.0 inside the Operations Team mezzanine
+ * - Linearly interpolated 0 -> 2.0 along the black metal staircase
+ * - 0 everywhere else (ground floor & exterior islands)
+ */
+export function getFloorHeight(x: number, z: number): number {
+  if (
+    x >= OPS_MEZZ_BOUNDS.minX &&
+    x <= OPS_MEZZ_BOUNDS.maxX &&
+    z >= OPS_MEZZ_BOUNDS.minZ &&
+    z <= OPS_MEZZ_BOUNDS.maxZ
+  ) {
+    return MEZZANINE_HEIGHT;
+  }
+  if (
+    x >= STAIR_BOUNDS.minX &&
+    x <= STAIR_BOUNDS.maxX &&
+    z <= STAIR_BOUNDS.bottomZ &&
+    z >= STAIR_BOUNDS.topZ
+  ) {
+    const t = (STAIR_BOUNDS.bottomZ - z) / (STAIR_BOUNDS.bottomZ - STAIR_BOUNDS.topZ);
+    return Math.max(0, Math.min(1, t)) * MEZZANINE_HEIGHT;
+  }
+  return 0;
+}
+
 /**
  * Walkable floor slabs (flush/slightly overlapping across doorways & bridges
  * so there are zero seam traps).
@@ -62,7 +105,7 @@ export const OBSTACLES: ObstacleBox[] = [
   { minX: 7.37, maxX: 11.5, minZ: -7.64, maxZ: -7.46 },
   // Boss West frosted glass (doorway OPEN at Z: -7.8..-8.8)
   { minX: 7.29, maxX: 7.45, minZ: -10.75, maxZ: -8.8 },
-  // Operations South wall (1.60 m doorway OPEN at X: 3.10..4.70)
+  // Operations South wall (stair doorway OPEN at X: 3.14..4.64)
   { minX: 4.7, maxX: 11.5, minZ: -10.84, maxZ: -10.66 },
   // Operations West wall (separates Pantry)
   { minX: 2.96, maxX: 3.14, minZ: -15.0, maxZ: -10.75 },
@@ -72,21 +115,27 @@ export const OBSTACLES: ObstacleBox[] = [
   { minX: 1.96, maxX: 2.14, minZ: -15.0, maxZ: -10.55 },
   { minX: 0.0, maxX: 1.05, minZ: -12.74, maxZ: -12.56 },
 
+  // Black metal staircase side handrails (keeps X: 3.14..4.64 wide open)
+  { minX: 3.02, maxX: 3.14, minZ: -10.75, maxZ: -7.75 },
+  { minX: 4.64, maxX: 4.76, minZ: -10.75, maxZ: -7.75 },
+
   // ---- #09-32 Major Furniture ----
-  // Product / Purchase / IT desk cluster, copier & Lyreco boxes
-  { minX: 0.85, maxX: 3.65, minZ: -2.54, maxZ: -1.16 },
-  { minX: 3.92, maxX: 4.68, minZ: -1.62, maxZ: -0.32 },
-  { minX: 3.08, maxX: 3.96, minZ: -0.74, maxZ: -0.32 },
+  // Product / Purchase / IT desk cluster (rotated N-S: 1.38m W x 2.8m D)
+  { minX: 1.42, maxX: 2.88, minZ: -3.1, maxZ: -0.26 },
+  // Copier, shelf & relocated Lyreco paper stacks in front of orange wall
+  { minX: 3.65, maxX: 4.7, minZ: -2.38, maxZ: -0.32 },
   // Central Marketing row
   { minX: 0.35, maxX: 1.4, minZ: -6.88, maxZ: -4.12 },
-  // Central Marketing/Drafter cluster + credenza + stool stack
-  { minX: 4.05, maxX: 6.35, minZ: -8.62, maxZ: -6.78 },
-  { minX: 5.42, maxX: 6.78, minZ: -5.98, maxZ: -5.32 },
-  { minX: 3.02, maxX: 4.08, minZ: -6.28, maxZ: -5.45 },
-  // Operations Team 10-seater block & 3 wooden cabinets & printer desk
+  // Central Marketing/Drafter cluster (rotated N-S: 1.5m W x 2.6m D)
+  { minX: 4.92, maxX: 6.48, minZ: -7.72, maxZ: -5.08 },
+  // Low credenza relocated under CNY wall
+  { minX: 5.25, maxX: 6.65, minZ: -10.62, maxZ: -9.98 },
+  // Stacked stools
+  { minX: 3.1, maxX: 4.05, minZ: -6.15, maxZ: -5.35 },
+  // Operations Team 10-seater block, 3 wooden cabinets (shifted North), & printer desk
   { minX: 4.65, maxX: 10.65, minZ: -13.65, maxZ: -12.15 },
-  { minX: 3.08, maxX: 3.56, minZ: -14.7, maxZ: -10.82 },
-  { minX: 3.82, maxX: 4.52, minZ: -11.4, maxZ: -10.86 },
+  { minX: 3.08, maxX: 3.56, minZ: -14.95, maxZ: -11.42 },
+  { minX: 4.82, maxX: 5.52, minZ: -11.4, maxZ: -10.82 },
   // Accounts & HR 6-seater cluster, glass cabinets, filing cabinet, cart
   { minX: 7.58, maxX: 10.22, minZ: -2.48, maxZ: -1.08 },
   { minX: 8.1, maxX: 11.4, minZ: -3.55, maxZ: -3.05 },

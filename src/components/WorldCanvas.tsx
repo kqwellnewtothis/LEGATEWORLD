@@ -6,7 +6,14 @@ import { buildOffice } from '../world/buildOffice';
 import { IsometricCameraController } from '../world/camera';
 import { createMaterialPalette } from '../world/materials';
 import type { ZoneDef, ZoneId } from '../world/types';
-import { findPath, moveWithSlide } from '../world/walkable';
+import {
+  findPath,
+  getFloorHeight,
+  MEZZANINE_HEIGHT,
+  moveWithSlide,
+  OPS_MEZZ_BOUNDS,
+  STAIR_BOUNDS,
+} from '../world/walkable';
 import { getZoneAt, getZoneById, PLAYER_SPAWN } from '../world/zones';
 
 export interface WorldCanvasHandle {
@@ -71,12 +78,13 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
         if (!zone || !ctrl) return;
 
         const [tx, tz] = zone.focusPos;
+        const ty = getFloorHeight(tx, tz);
         const st = stateRef.current;
         st.x = tx;
         st.z = tz;
         st.path = [];
         st.ring?.hide();
-        st.avatar?.group.position.set(tx, 0, tz);
+        st.avatar?.group.position.set(tx, ty, tz);
 
         if (ctrl.getOverviewMode()) {
           ctrl.setOverviewMode(false);
@@ -141,7 +149,8 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
       const st = stateRef.current;
       st.avatar = avatar;
       st.ring = ring;
-      avatar.group.position.set(st.x, 0, st.z);
+      const startY = getFloorHeight(st.x, st.z);
+      avatar.group.position.set(st.x, startY, st.z);
       avatar.setRotationY(st.rotY);
 
       scene.add(office.group, islands.group, avatar.group, ring.group);
@@ -151,7 +160,7 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
       // Camera controller
       const camCtrl = new IsometricCameraController(width, height, isHostMode);
       controllerRef.current = camCtrl;
-      camCtrl.snapTo(st.x, st.z);
+      camCtrl.snapTo(st.x, st.z, startY);
       callbacksRef.current.onOverviewChange(camCtrl.getOverviewMode());
 
       let lastZoneId: ZoneId | null = null;
@@ -169,6 +178,12 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
       const keys = new Set<string>();
       const raycaster = new THREE.Raycaster();
       const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+      const mezzPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -MEZZANINE_HEIGHT);
+      const stairRun = STAIR_BOUNDS.bottomZ - STAIR_BOUNDS.topZ;
+      const stairPlane = new THREE.Plane().setFromNormalAndCoplanarPoint(
+        new THREE.Vector3(0, stairRun, MEZZANINE_HEIGHT).normalize(),
+        new THREE.Vector3((STAIR_BOUNDS.minX + STAIR_BOUNDS.maxX) * 0.5, 0, STAIR_BOUNDS.bottomZ),
+      );
       const pointerNdc = new THREE.Vector2();
       const hitPoint = new THREE.Vector3();
 
@@ -275,12 +290,32 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
           pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
           pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
           raycaster.setFromCamera(pointerNdc, camCtrl.camera);
-          if (raycaster.ray.intersectPlane(groundPlane, hitPoint)) {
+          let hasHit = false;
+          if (
+            raycaster.ray.intersectPlane(mezzPlane, hitPoint) &&
+            hitPoint.x >= OPS_MEZZ_BOUNDS.minX &&
+            hitPoint.x <= OPS_MEZZ_BOUNDS.maxX &&
+            hitPoint.z >= OPS_MEZZ_BOUNDS.minZ &&
+            hitPoint.z <= OPS_MEZZ_BOUNDS.maxZ
+          ) {
+            hasHit = true;
+          } else if (
+            raycaster.ray.intersectPlane(stairPlane, hitPoint) &&
+            hitPoint.x >= STAIR_BOUNDS.minX &&
+            hitPoint.x <= STAIR_BOUNDS.maxX &&
+            hitPoint.z >= STAIR_BOUNDS.topZ &&
+            hitPoint.z <= STAIR_BOUNDS.bottomZ
+          ) {
+            hasHit = true;
+          } else if (raycaster.ray.intersectPlane(groundPlane, hitPoint)) {
+            hasHit = true;
+          }
+          if (hasHit) {
             const path = findPath(st.x, st.z, hitPoint.x, hitPoint.z);
             if (path.length > 0) {
               st.path = path;
               const [gx, gz] = path[path.length - 1];
-              ring.showAt(gx, gz);
+              ring.showAt(gx, gz, getFloorHeight(gx, gz));
               if (camCtrl.getOverviewMode() && !isHostMode) {
                 camCtrl.setOverviewMode(false);
                 callbacksRef.current.onOverviewChange(false);
@@ -374,7 +409,8 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
           speedRatio = 1;
         }
 
-        avatar.group.position.set(st.x, 0, st.z);
+        const py = getFloorHeight(st.x, st.z);
+        avatar.group.position.set(st.x, py, st.z);
         avatar.setRotationY(st.rotY);
         avatar.updateWalkAnimation(speedRatio, totalElapsed);
         ring.update(dt);
@@ -384,7 +420,7 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
         }
 
         syncZone();
-        camCtrl.update(st.x, st.z, dt);
+        camCtrl.update(st.x, st.z, dt, py);
         renderer.render(scene, camCtrl.camera);
       };
 

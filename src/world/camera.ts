@@ -34,14 +34,14 @@ export class IsometricCameraController {
     this.camera.up.set(0, 1, 0);
   }
 
-  public snapTo(x: number, z: number): void {
-    this.playerFocus.set(x, 0, z);
+  public snapTo(x: number, z: number, y = 0): void {
+    this.playerFocus.set(x, y, z);
     if (this.isOverview) {
-      this.currentLook.set(OVERVIEW_CENTER[0], 0, OVERVIEW_CENTER[1]);
+      this.currentLook.set(OVERVIEW_CENTER[0], 0.4, OVERVIEW_CENTER[1]);
       this.targetPos.copy(this.currentLook);
     } else {
-      this.currentLook.set(x, 0, z);
-      this.targetPos.set(x, 0, z);
+      this.currentLook.set(x, y, z);
+      this.targetPos.set(x, y, z);
     }
     this.applyCamera();
   }
@@ -109,12 +109,12 @@ export class IsometricCameraController {
     return [wx / len, wz / len];
   }
 
-  public update(playerX: number, playerZ: number, dt: number): void {
-    this.playerFocus.set(playerX, 0, playerZ);
+  public update(playerX: number, playerZ: number, dt: number, playerY = 0): void {
+    this.playerFocus.set(playerX, playerY, playerZ);
     if (this.isOverview || this.isHostMode) {
-      this.targetPos.set(OVERVIEW_CENTER[0], 0, OVERVIEW_CENTER[1]).add(this.panOffset);
+      this.targetPos.set(OVERVIEW_CENTER[0], 0.4, OVERVIEW_CENTER[1]).add(this.panOffset);
     } else {
-      this.targetPos.set(playerX, 0, playerZ).add(this.panOffset);
+      this.targetPos.set(playerX, playerY, playerZ).add(this.panOffset);
     }
 
     const lerpAmt = 1 - Math.exp(-8 * dt);

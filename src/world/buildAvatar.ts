@@ -11,7 +11,7 @@ export interface PlayerAvatarHandle {
 
 export interface DestinationRingHandle {
   group: THREE.Group;
-  showAt: (x: number, z: number) => void;
+  showAt: (x: number, z: number, y?: number) => void;
   hide: () => void;
   update: (dt: number) => void;
 }
@@ -283,8 +283,8 @@ export function createDestinationRing(): DestinationRingHandle {
 
   return {
     group,
-    showAt: (x: number, z: number) => {
-      group.position.set(x, 0.026, z);
+    showAt: (x: number, z: number, y = 0) => {
+      group.position.set(x, y + 0.026, z);
       group.visible = true;
       timer = 0;
     },
