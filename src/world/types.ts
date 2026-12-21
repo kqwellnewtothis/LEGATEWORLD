@@ -54,3 +54,26 @@ export interface AvatarConfig {
   gender: AvatarGender;
   outfit: AvatarOutfit;
 }
+
+export type SopStationId =
+  | 'giant'
+  | 'sales_counter'
+  | 'operations'
+  | 'accounts_hr'
+  | 'warehouse'
+  | 'reno_jobsite';
+
+export type DocKey =
+  | 'SO'
+  | 'DRAWINGS'
+  | 'SYNERGIX_OK'
+  | 'WO'
+  | 'SIGNED_EDO'
+  | 'INVOICE';
+
+export type HostPhase = 'FREE_ROAM' | 'LOBBY_ONLY' | 'ACT1_GIANT' | 'ACT2_FULL_SOP';
+
+export type HostCameraPreset = 'overview' | 'office' | 'giant' | 'operations';
+
+export type EmoteSymbol = '👍' | '😂' | '🔥' | '🎉';
+

@@ -735,56 +735,161 @@ export function createLabelSpriteTexture(
 }
 
 /**
- * Generates a standalone disposable nametag texture (NOT registered in TextureRegistry)
- * so real-time username/outfit updates can cleanly dispose the previous texture.
+ * Generates a compact, sleek dark semi-transparent nametag texture (NOT registered
+ * in TextureRegistry) so real-time username/outfit updates dispose previous textures cleanly.
  */
 export function createNametagTexture(
   name: string,
   accentColor = '#FF5E00',
 ): { texture: THREE.CanvasTexture; aspect: number } {
   const cleanName = (name.trim() || 'Guest').slice(0, 18);
-  const h = 84;
+  const h = 64;
   const measureCanvas = document.createElement('canvas');
   const mctx = measureCanvas.getContext('2d')!;
-  mctx.font = '800 36px "Plus Jakarta Sans", Arial, sans-serif';
+  mctx.font = '700 28px "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif';
   const textW = mctx.measureText(cleanName).width;
-  const w = Math.max(220, Math.min(560, Math.ceil(textW + 104)));
+  const w = Math.max(156, Math.min(440, Math.ceil(textW + 76)));
 
   const [canvas, ctx] = makeCanvas(w, h);
   ctx.clearRect(0, 0, w, h);
 
-  // Drop shadow
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+  // Dark semi-transparent pill
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
   ctx.beginPath();
-  ctx.roundRect(10, 12, w - 20, h - 18, 28);
+  ctx.roundRect(4, 6, w - 8, h - 12, 26);
   ctx.fill();
 
-  // Crisp pill background
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.97)';
-  ctx.beginPath();
-  ctx.roundRect(8, 6, w - 20, h - 18, 26);
-  ctx.fill();
-
-  // Accent border stroke
-  ctx.strokeStyle = accentColor;
-  ctx.lineWidth = 4;
+  // Crisp subtle border
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+  ctx.lineWidth = 2.5;
   ctx.stroke();
 
-  // Color dot
+  // Colored outfit dot
   ctx.fillStyle = accentColor;
   ctx.beginPath();
-  ctx.arc(38, h * 0.5 - 3, 12, 0, Math.PI * 2);
+  ctx.arc(28, h * 0.5, 9, 0, Math.PI * 2);
   ctx.fill();
 
-  // Username text
-  ctx.fillStyle = '#18212B';
-  ctx.font = '800 36px "Plus Jakarta Sans", Arial, sans-serif';
+  // White text
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '700 28px "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(cleanName, 64, h * 0.5 - 2);
+  ctx.fillText(cleanName, 48, h * 0.5 + 1);
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.needsUpdate = true;
   return { texture, aspect: w / h };
 }
+
+/**
+ * Sleek flat architectural floor decal texture painted on floor planes (y = 0.014)
+ * to replace mid-air room labels and keep sightlines clear for 30 avatars.
+ */
+export function createFloorDecalTexture(
+  registry: TextureRegistry,
+  title: string,
+  subtitle?: string,
+  accentColor = '#FB8C00',
+): { texture: THREE.CanvasTexture; aspect: number } {
+  const w = 512;
+  const h = subtitle ? 152 : 108;
+  const [canvas, ctx] = makeCanvas(w, h);
+  ctx.clearRect(0, 0, w, h);
+
+  // Translucent architectural backing band so text reads cleanly over plank seams & dark stone
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.74)';
+  ctx.beginPath();
+  ctx.roundRect(12, 12, w - 24, h - 24, 16);
+  ctx.fill();
+
+  // Thin crisp architectural outline
+  ctx.strokeStyle = 'rgba(24, 33, 43, 0.2)';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // Accent bar on left edge
+  ctx.fillStyle = accentColor;
+  ctx.beginPath();
+  ctx.roundRect(22, 24, 14, h - 48, 7);
+  ctx.fill();
+
+  // Main title
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.font = '800 38px "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+  ctx.lineWidth = 4;
+  ctx.strokeText(title.toUpperCase(), 52, subtitle ? 56 : h * 0.5 + 1);
+  ctx.fillStyle = '#18212B';
+  ctx.fillText(title.toUpperCase(), 52, subtitle ? 56 : h * 0.5 + 1);
+
+  if (subtitle) {
+    ctx.fillStyle = accentColor;
+    ctx.fillRect(52, 86, w - 88, 3);
+    ctx.font = '700 24px "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillStyle = '#334155';
+    ctx.fillText(subtitle, 52, 114);
+  }
+
+  const texture = finishTexture(registry, canvas);
+  return { texture, aspect: w / h };
+}
+
+/** Cached small 128x128 emoji texture for floating reactions */
+export function createEmoteTexture(
+  registry: TextureRegistry,
+  emoji: string,
+): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(128, 128);
+  ctx.clearRect(0, 0, 128, 128);
+
+  // Soft white glow disc behind emoji for legibility over any wall/floor
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+  ctx.beginPath();
+  ctx.arc(64, 64, 52, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(15, 23, 42, 0.14)';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  ctx.font = '64px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(emoji, 64, 69);
+
+  return finishTexture(registry, canvas);
+}
+
+/** Compact floating chip rendered ONLY above the active/next target SOP station */
+export function createTargetChipTexture(
+  registry: TextureRegistry,
+  text: string,
+  accentColor = '#FF5E00',
+): { texture: THREE.CanvasTexture; aspect: number } {
+  const w = 320;
+  const h = 72;
+  const [canvas, ctx] = makeCanvas(w, h);
+  ctx.clearRect(0, 0, w, h);
+
+  ctx.fillStyle = accentColor;
+  ctx.beginPath();
+  ctx.roundRect(10, 8, w - 20, h - 16, 28);
+  ctx.fill();
+
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '800 28px "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, w * 0.5, h * 0.5 + 1);
+
+  const texture = finishTexture(registry, canvas);
+  return { texture, aspect: w / h };
+}
+

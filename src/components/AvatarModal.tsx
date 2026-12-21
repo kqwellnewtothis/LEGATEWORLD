@@ -112,7 +112,7 @@ export function AvatarModal({
 
         {/* Live Badge Preview */}
         <div className="avatar-preview-card">
-          <div className="avatar-preview-pill" style={{ borderColor: selectedOutfit.swatch }}>
+          <div className="avatar-preview-pill">
             <span
               className="avatar-preview-dot"
               style={{ backgroundColor: selectedOutfit.swatch }}

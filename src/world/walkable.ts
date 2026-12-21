@@ -1,4 +1,5 @@
-import type { ObstacleBox, WalkRect } from './types';
+import { isPointLockedByPhase } from '../state/sopState';
+import type { HostPhase, ObstacleBox, WalkRect } from './types';
 
 export const MEZZANINE_HEIGHT = 2.0;
 
@@ -77,8 +78,8 @@ export const WALK_RECTS: WalkRect[] = [
 ];
 
 /**
- * Axis-aligned collision boxes for walls and major furniture.
- * Every doorway listed in map-zones.md is deliberately left open.
+ * Axis-aligned collision boxes for walls and trimmed/tucked furniture.
+ * Every doorway is deliberately left wide open for 30 concurrent avatars.
  */
 export const OBSTACLES: ObstacleBox[] = [
   // ---- #09-32 Exterior Perimeter Walls ----
@@ -119,32 +120,34 @@ export const OBSTACLES: ObstacleBox[] = [
   { minX: 2.98, maxX: 3.08, minZ: -10.75, maxZ: -7.85 },
   { minX: 4.13, maxX: 4.23, minZ: -10.75, maxZ: -7.85 },
 
-  // ---- #09-32 Major Furniture ----
-  // Product / Purchase / IT desk cluster (rotated N-S: 1.38m W x 2.8m D)
-  { minX: 1.42, maxX: 2.88, minZ: -3.1, maxZ: -0.26 },
-  // Copier, shelf & relocated Lyreco paper stacks in front of orange wall
-  { minX: 3.65, maxX: 4.7, minZ: -2.38, maxZ: -0.32 },
-  // Central Marketing 3-desk row (shifted East away from grass wall)
-  { minX: 1.1, maxX: 2.0, minZ: -6.95, maxZ: -4.35 },
-  // Central Marketing/Drafter 6-seater (moved North across from Boss Room)
-  { minX: 4.82, maxX: 6.28, minZ: -9.64, maxZ: -7.06 },
-  // Low credenza relocated along Lady Boss frosted glass
-  { minX: 7.24, maxX: 7.82, minZ: -7.32, maxZ: -5.98 },
-  // Stacked stools (clear of stair approach)
-  { minX: 3.85, maxX: 4.85, minZ: -6.15, maxZ: -5.3 },
-  // Operations Team 10-seater block, 3 wooden cabinets (slimmer), & printer desk
-  { minX: 4.65, maxX: 10.65, minZ: -13.65, maxZ: -12.15 },
+  // ---- #09-32 Major Furniture (Trimmed ~12–15% & Props Tucked Flush) ----
+  // Product / Purchase / IT desk cluster (1.18m W x 2.40m D)
+  { minX: 1.42, maxX: 2.68, minZ: -2.84, maxZ: -0.36 },
+  // Copier, black shelf & Lyreco stack tucked flush against orange wall
+  { minX: 4.08, maxX: 4.78, minZ: -2.14, maxZ: -0.26 },
+  // Orange rolling cart tucked flush on East side of Product/IT orange wall
+  { minX: 4.9, maxX: 5.4, minZ: -0.75, maxZ: -0.15 },
+  // Central Marketing 3-desk row (0.72m W x 2.20m D)
+  { minX: 1.04, maxX: 1.86, minZ: -6.75, maxZ: -4.45 },
+  // Central Marketing/Drafter 6-seater (1.24m W x 2.18m D)
+  { minX: 4.92, maxX: 6.24, minZ: -9.48, maxZ: -7.22 },
+  // Low credenza tucked flush along Lady Boss frosted glass
+  { minX: 7.38, maxX: 7.86, minZ: -7.25, maxZ: -6.04 },
+  // Stacked stools tucked flush against North partition wall
+  { minX: 4.3, maxX: 5.55, minZ: -10.68, maxZ: -10.12 },
+  // Operations Team 10-seater block (5.20m x 1.30m), 3 wooden cabinets, & printer desk
+  { minX: 5.1, maxX: 10.4, minZ: -13.64, maxZ: -12.26 },
   { minX: 3.08, maxX: 3.5, minZ: -14.95, maxZ: -11.55 },
   { minX: 4.82, maxX: 5.52, minZ: -11.4, maxZ: -10.82 },
-  // Accounts & HR 6-seater cluster, glass cabinets, filing cabinet, cart
-  { minX: 7.58, maxX: 10.22, minZ: -2.48, maxZ: -1.08 },
-  { minX: 8.1, maxX: 11.4, minZ: -3.55, maxZ: -3.05 },
-  { minX: 6.42, maxX: 7.05, minZ: -0.82, maxZ: -0.12 },
-  // Lady Boss Desk & shelving
-  { minX: 8.72, maxX: 10.58, minZ: -6.5, maxZ: -5.54 },
+  // Accounts & HR 6-seater cluster (2.24m x 1.18m), glass cabinets, filing cabinet + tucked cart/stool
+  { minX: 7.98, maxX: 10.32, minZ: -2.41, maxZ: -1.15 },
+  { minX: 8.1, maxX: 11.4, minZ: -3.56, maxZ: -3.14 },
+  { minX: 6.4, maxX: 7.02, minZ: -1.48, maxZ: -0.12 },
+  // Lady Boss Desk (1.62m x 0.80m) & shelving
+  { minX: 8.8, maxX: 10.5, minZ: -6.46, maxZ: -5.58 },
   { minX: 8.65, maxX: 11.25, minZ: -7.5, maxZ: -7.08 },
-  // Boss Desk & shelving
-  { minX: 8.45, maxX: 10.45, minZ: -9.65, maxZ: -8.65 },
+  // Boss Desk (1.75m x 0.84m) & shelving
+  { minX: 8.54, maxX: 10.36, minZ: -9.6, maxZ: -8.7 },
   { minX: 8.4, maxX: 11.2, minZ: -10.68, maxZ: -10.26 },
   // Tea Room table, chair, shelf
   { minX: 0.25, maxX: 1.78, minZ: -9.45, maxZ: -8.15 },
@@ -185,9 +188,15 @@ export function isPointInWalkRects(x: number, z: number): boolean {
   return false;
 }
 
-export function isWalkable(x: number, z: number, radius = 0.22): boolean {
+export function isWalkable(
+  x: number,
+  z: number,
+  radius = 0.22,
+  phase?: HostPhase,
+): boolean {
   // Center must be inside a walkable slab, and keep slight edge clearance
   if (!isPointInWalkRects(x, z)) return false;
+  if (phase && isPointLockedByPhase(phase, x, z)) return false;
 
   for (const b of OBSTACLES) {
     if (
@@ -209,13 +218,14 @@ export function moveWithSlide(
   dx: number,
   dz: number,
   radius = 0.22,
+  phase?: HostPhase,
 ): [number, number] {
   let nx = x;
   let nz = z;
-  if (isWalkable(nx + dx, nz, radius)) {
+  if (isWalkable(nx + dx, nz, radius, phase)) {
     nx += dx;
   }
-  if (isWalkable(nx, nz + dz, radius)) {
+  if (isWalkable(nx, nz + dz, radius, phase)) {
     nz += dz;
   }
   return [nx, nz];
@@ -257,13 +267,21 @@ function toWorld(c: number, r: number): [number, number] {
   return [GRID_MIN_X + (c + 0.5) * CELL, GRID_MIN_Z + (r + 0.5) * CELL];
 }
 
+function isCellOpenForPhase(grid: Uint8Array, c: number, r: number, phase?: HostPhase): boolean {
+  if (grid[r * COLS + c] !== 1) return false;
+  if (!phase || phase === 'FREE_ROAM' || phase === 'ACT2_FULL_SOP') return true;
+  const [wx, wz] = toWorld(c, r);
+  return !isPointLockedByPhase(phase, wx, wz);
+}
+
 function findNearestWalkableCell(
   grid: Uint8Array,
   c0: number,
   r0: number,
   maxRadiusCells = 6,
+  phase?: HostPhase,
 ): [number, number] | null {
-  if (grid[r0 * COLS + c0] === 1) return [c0, r0];
+  if (isCellOpenForPhase(grid, c0, r0, phase)) return [c0, r0];
   let bestDistSq = Infinity;
   let best: [number, number] | null = null;
   for (let rad = 1; rad <= maxRadiusCells; rad++) {
@@ -273,7 +291,7 @@ function findNearestWalkableCell(
         const nc = c0 + dc;
         const nr = r0 + dr;
         if (nc < 0 || nc >= COLS || nr < 0 || nr >= ROWS) continue;
-        if (grid[nr * COLS + nc] === 1) {
+        if (isCellOpenForPhase(grid, nc, nr, phase)) {
           const dSq = dr * dr + dc * dc;
           if (dSq < bestDistSq) {
             bestDistSq = dSq;
@@ -287,12 +305,18 @@ function findNearestWalkableCell(
   return best;
 }
 
-function hasLineOfSight(ax: number, az: number, bx: number, bz: number): boolean {
+function hasLineOfSight(
+  ax: number,
+  az: number,
+  bx: number,
+  bz: number,
+  phase?: HostPhase,
+): boolean {
   const dist = Math.hypot(bx - ax, bz - az);
   const steps = Math.ceil(dist / 0.2);
   for (let i = 1; i < steps; i++) {
     const t = i / steps;
-    if (!isWalkable(ax + (bx - ax) * t, az + (bz - az) * t, 0.2)) {
+    if (!isWalkable(ax + (bx - ax) * t, az + (bz - az) * t, 0.2, phase)) {
       return false;
     }
   }
@@ -319,24 +343,27 @@ export function findPath(
   startZ: number,
   goalX: number,
   goalZ: number,
+  phase?: HostPhase,
 ): Array<[number, number]> {
+  if (phase && isPointLockedByPhase(phase, goalX, goalZ)) return [];
+
   const grid = ensureGrid();
   const [scRaw, srRaw] = toGrid(startX, startZ);
   const [gcRaw, grRaw] = toGrid(goalX, goalZ);
 
-  const startCell = findNearestWalkableCell(grid, scRaw, srRaw, 6);
-  const goalCell = findNearestWalkableCell(grid, gcRaw, grRaw, 6);
+  const startCell = findNearestWalkableCell(grid, scRaw, srRaw, 6, phase);
+  const goalCell = findNearestWalkableCell(grid, gcRaw, grRaw, 6, phase);
   if (!startCell || !goalCell) return [];
 
   const [sc, sr] = startCell;
   const [gc, gr] = goalCell;
   if (sc === gc && sr === gr) {
-    return [isWalkable(goalX, goalZ, 0.2) ? [goalX, goalZ] : toWorld(gc, gr)];
+    return [isWalkable(goalX, goalZ, 0.2, phase) ? [goalX, goalZ] : toWorld(gc, gr)];
   }
 
   // Direct line-of-sight shortcut
-  const [gxWorld, gzWorld] = isWalkable(goalX, goalZ, 0.2) ? [goalX, goalZ] : toWorld(gc, gr);
-  if (hasLineOfSight(startX, startZ, gxWorld, gzWorld)) {
+  const [gxWorld, gzWorld] = isWalkable(goalX, goalZ, 0.2, phase) ? [goalX, goalZ] : toWorld(gc, gr);
+  if (hasLineOfSight(startX, startZ, gxWorld, gzWorld, phase)) {
     return [[gxWorld, gzWorld]];
   }
 
@@ -389,10 +416,15 @@ export function findPath(
       const nr = cr + dr;
       if (nc < 0 || nc >= COLS || nr < 0 || nr >= ROWS) continue;
       const nIdx = nr * COLS + nc;
-      if (closed[nIdx] || grid[nIdx] === 0) continue;
+      if (closed[nIdx] || !isCellOpenForPhase(grid, nc, nr, phase)) continue;
       // Prevent diagonal corner cutting through walls
       if (dc !== 0 && dr !== 0) {
-        if (grid[cr * COLS + nc] === 0 || grid[nr * COLS + cc] === 0) continue;
+        if (
+          !isCellOpenForPhase(grid, nc, cr, phase) ||
+          !isCellOpenForPhase(grid, cc, nr, phase)
+        ) {
+          continue;
+        }
       }
 
       const tentativeG = gScore[current] + cost;
@@ -420,7 +452,7 @@ export function findPath(
     cur = cameFrom[cur];
   }
   raw.reverse();
-  if (raw.length > 0 && isWalkable(goalX, goalZ, 0.2)) {
+  if (raw.length > 0 && isWalkable(goalX, goalZ, 0.2, phase)) {
     raw[raw.length - 1] = [goalX, goalZ];
   }
 
@@ -433,7 +465,7 @@ export function findPath(
   while (i < raw.length) {
     let furthest = i;
     for (let j = raw.length - 1; j > i; j--) {
-      if (hasLineOfSight(anchorX, anchorZ, raw[j][0], raw[j][1])) {
+      if (hasLineOfSight(anchorX, anchorZ, raw[j][0], raw[j][1], phase)) {
         furthest = j;
         break;
       }
@@ -446,3 +478,4 @@ export function findPath(
 
   return smoothed;
 }
+

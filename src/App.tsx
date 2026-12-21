@@ -1,11 +1,33 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AvatarModal } from './components/AvatarModal';
+import { HostPanel } from './components/HostPanel';
 import { HudOverlay } from './components/HudOverlay';
+import { ReceiptModal } from './components/ReceiptModal';
+import { SopModal } from './components/SopModal';
 import { WorldCanvas, type WorldCanvasHandle } from './components/WorldCanvas';
+import { useMultiplayer } from './lib/useMultiplayer';
+import {
+  getNextTargetStation,
+  isStationLockedByPhase,
+  loadSopProgress,
+  resetSopProgress,
+  saveSopProgress,
+  type SopProgressState,
+} from './state/sopState';
 import { DEFAULT_AVATAR_CONFIG } from './world/buildAvatar';
-import type { AvatarConfig, CameraMode, ZoneDef, ZoneId } from './world/types';
+import type {
+  AvatarConfig,
+  CameraMode,
+  EmoteSymbol,
+  HostCameraPreset,
+  HostPhase,
+  SopStationId,
+  ZoneDef,
+  ZoneId,
+} from './world/types';
 
 const STORAGE_KEY = 'legate_sop_avatar_v1';
+const HOST_SESSION_KEY = 'legate_host_unlocked';
 
 function loadSavedAvatar(): { config: AvatarConfig; hasSaved: boolean } {
   try {
@@ -31,8 +53,17 @@ function loadSavedAvatar(): { config: AvatarConfig; hasSaved: boolean } {
   }
 }
 
+function loadHostUnlocked(): boolean {
+  try {
+    return window.sessionStorage.getItem(HOST_SESSION_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
 export function App() {
   const canvasRef = useRef<WorldCanvasHandle | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
   const initialAvatarState = useMemo(() => loadSavedAvatar(), []);
 
   const isHostMode = useMemo(() => {
@@ -51,6 +82,144 @@ export function App() {
   const [isFirstVisit, setIsFirstVisit] = useState(!initialAvatarState.hasSaved);
   const [customizeOpen, setCustomizeOpen] = useState(
     !initialAvatarState.hasSaved && !isHostMode,
+  );
+  const [sopProgress, setSopProgress] = useState<SopProgressState>(() => loadSopProgress());
+  const [nearbyStation, setNearbyStation] = useState<SopStationId | null>(null);
+  const [activeStationModal, setActiveStationModal] = useState<SopStationId | null>(null);
+  const [receiptOpen, setReceiptOpen] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [isHostUnlocked, setIsHostUnlocked] = useState<boolean>(() =>
+    isHostMode ? loadHostUnlocked() : false,
+  );
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
+  const showToast = useCallback((msg: string) => {
+    setToastMessage(msg);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setToastMessage(null);
+      toastTimerRef.current = null;
+    }, 2600);
+  }, []);
+
+  const handleZoneLockedToast = useCallback(() => {
+    showToast('🔒 Wait for the presenter to unlock this zone!');
+  }, [showToast]);
+
+  const handleRemoteEmote = useCallback((playerId: string, emoji: EmoteSymbol) => {
+    canvasRef.current?.triggerRemoteEmote(playerId, emoji);
+  }, []);
+
+  const mp = useMultiplayer({
+    avatarConfig,
+    sopStep: sopProgress.step,
+    sopCompleted: sopProgress.step >= 6,
+    isHostMode,
+    isHostUnlocked,
+    onRemoteEmote: handleRemoteEmote,
+  });
+
+  const targetStation = useMemo(
+    () => getNextTargetStation(sopProgress, mp.hostPhase),
+    [mp.hostPhase, sopProgress],
+  );
+
+  const commitProgress = useCallback(
+    (updater: (prev: SopProgressState) => SopProgressState) => {
+      setSopProgress((prev) => {
+        const next = updater(prev);
+        saveSopProgress(next);
+        return next;
+      });
+    },
+    [],
+  );
+
+  const handleCompleteGiant = useCallback(() => {
+    commitProgress((prev) => ({ ...prev, giantCompleted: true }));
+    showToast('Act 1 done! Head to Step 1: Sales Counter.');
+  }, [commitProgress, showToast]);
+
+  const handleCompleteStep1 = useCallback(() => {
+    commitProgress((prev) => ({
+      ...prev,
+      step: Math.max(prev.step, 1),
+      docs: { ...prev.docs, SO: true, DRAWINGS: true },
+    }));
+    showToast('Collected SO + Drawings! Head upstairs to Operations.');
+  }, [commitProgress, showToast]);
+
+  const handleCompleteStep2 = useCallback(() => {
+    commitProgress((prev) => ({
+      ...prev,
+      step: Math.max(prev.step, 2),
+    }));
+    showToast('SO Packet printed! Head to Accounts & HR.');
+  }, [commitProgress, showToast]);
+
+  const handleCompleteStep3 = useCallback(() => {
+    commitProgress((prev) => ({
+      ...prev,
+      step: Math.max(prev.step, 3),
+      docs: { ...prev.docs, SYNERGIX_OK: true },
+    }));
+    showToast('Synergix OK! Warehouse gate unlocked.');
+  }, [commitProgress, showToast]);
+
+  const handleCompleteStep4 = useCallback(() => {
+    commitProgress((prev) => ({
+      ...prev,
+      step: Math.max(prev.step, 4),
+      docs: { ...prev.docs, WO: true },
+    }));
+    showToast('Finished Goods & e-DO ready! Head to Reno Jobsite.');
+  }, [commitProgress, showToast]);
+
+  const handleCompleteStep5 = useCallback(() => {
+    commitProgress((prev) => ({
+      ...prev,
+      step: Math.max(prev.step, 5),
+      docs: { ...prev.docs, SIGNED_EDO: true },
+    }));
+    showToast('Signed e-DO collected! Return to Accounts & HR.');
+  }, [commitProgress, showToast]);
+
+  const handleCompleteStep6 = useCallback(() => {
+    commitProgress((prev) => ({
+      ...prev,
+      step: 6,
+      docs: { ...prev.docs, INVOICE: true },
+      completedAt: prev.completedAt ?? new Date().toISOString(),
+    }));
+    setActiveStationModal(null);
+    setReceiptOpen(true);
+  }, [commitProgress]);
+
+  const handleResetSop = useCallback(() => {
+    setSopProgress(resetSopProgress());
+    setActiveStationModal(null);
+    setReceiptOpen(false);
+    showToast('SOP progress reset.');
+  }, [showToast]);
+
+  const handleInteractStation = useCallback(
+    (stationId: SopStationId) => {
+      if (!isHostMode && isStationLockedByPhase(mp.hostPhase, stationId)) {
+        handleZoneLockedToast();
+        return;
+      }
+      setActiveStationModal(stationId);
+    },
+    [handleZoneLockedToast, isHostMode, mp.hostPhase],
   );
 
   const handleSetCameraMode = useCallback((mode: CameraMode) => {
@@ -81,34 +250,122 @@ export function App() {
     canvasRef.current?.setVirtualMove(right, forward);
   }, []);
 
+  const handleSendEmote = useCallback(
+    (emoji: EmoteSymbol) => {
+      canvasRef.current?.triggerLocalEmote(emoji);
+      mp.sendEmote(emoji);
+    },
+    [mp],
+  );
+
+  const handleHostUnlock = useCallback(() => {
+    setIsHostUnlocked(true);
+    try {
+      window.sessionStorage.setItem(HOST_SESSION_KEY, 'true');
+    } catch {
+      // Ignore sessionStorage restrictions
+    }
+  }, []);
+
+  const handleChangePhase = useCallback(
+    (phase: HostPhase) => {
+      mp.broadcastPhase(phase);
+      showToast(`Phase set to ${phase.replace(/_/g, ' ')}`);
+    },
+    [mp, showToast],
+  );
+
+  const handleSelectCameraPreset = useCallback((preset: HostCameraPreset) => {
+    canvasRef.current?.focusCameraPreset(preset);
+  }, []);
+
   return (
     <main className="app-shell">
       <WorldCanvas
         ref={canvasRef}
         isHostMode={isHostMode}
         initialAvatarConfig={avatarConfig}
+        targetStation={targetStation}
+        hostPhase={mp.hostPhase}
+        remotePlayersRef={mp.remotePlayersRef}
+        presenceVersion={mp.presenceVersion}
         onZoneChange={setCurrentZone}
         onCameraModeChange={setCameraMode}
         onPannedChange={setIsPanned}
+        onNearbyStationChange={setNearbyStation}
+        onInteractStation={handleInteractStation}
+        onZoneLockedToast={handleZoneLockedToast}
+        onLocalPositionChange={mp.sendPosition}
       />
+
       <HudOverlay
         currentZone={currentZone}
         cameraMode={cameraMode}
         isPanned={isPanned}
         isHostMode={isHostMode}
         avatarConfig={avatarConfig}
+        sopProgress={sopProgress}
+        hostPhase={mp.hostPhase}
+        nearbyStation={nearbyStation}
+        onlineCount={mp.onlineCount}
+        isMultiplayerLive={mp.isMultiplayerLive}
+        toastMessage={toastMessage}
         onSetCameraMode={handleSetCameraMode}
         onRecenter={handleRecenter}
         onJumpToZone={handleJumpToZone}
         onOpenCustomize={() => setCustomizeOpen(true)}
         onVirtualMove={handleVirtualMove}
+        onInteractStation={handleInteractStation}
+        onOpenReceipt={() => setReceiptOpen(true)}
+        onResetSop={handleResetSop}
+        onSendEmote={handleSendEmote}
       />
+
+      {isHostMode && (
+        <HostPanel
+          isUnlocked={isHostUnlocked}
+          onUnlock={handleHostUnlock}
+          hostPhase={mp.hostPhase}
+          onChangePhase={handleChangePhase}
+          onlineCount={mp.onlineCount}
+          completedCount={mp.completedCount}
+          stepCounts={mp.stepCounts}
+          isMultiplayerLive={mp.isMultiplayerLive}
+          onSelectPreset={handleSelectCameraPreset}
+        />
+      )}
+
       {customizeOpen && (
         <AvatarModal
           initialConfig={avatarConfig}
           isFirstVisit={isFirstVisit}
           onSave={handleSaveAvatar}
           onClose={() => setCustomizeOpen(false)}
+        />
+      )}
+
+      {activeStationModal && (
+        <SopModal
+          stationId={activeStationModal}
+          progress={sopProgress}
+          onCompleteGiant={handleCompleteGiant}
+          onCompleteStep1={handleCompleteStep1}
+          onCompleteStep2={handleCompleteStep2}
+          onCompleteStep3={handleCompleteStep3}
+          onCompleteStep4={handleCompleteStep4}
+          onCompleteStep5={handleCompleteStep5}
+          onCompleteStep6={handleCompleteStep6}
+          onClose={() => setActiveStationModal(null)}
+        />
+      )}
+
+      {receiptOpen && (
+        <ReceiptModal
+          username={avatarConfig.username}
+          completedAt={sopProgress.completedAt}
+          completedCount={mp.completedCount}
+          onlineCount={mp.onlineCount}
+          onClose={() => setReceiptOpen(false)}
         />
       )}
     </main>

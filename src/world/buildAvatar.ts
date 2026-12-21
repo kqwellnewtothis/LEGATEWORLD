@@ -1,7 +1,19 @@
 import * as THREE from 'three';
 import type { MaterialPalette } from './materials';
-import { createLabelSpriteTexture, createNametagTexture } from './textures';
-import type { AnimatedHook, AvatarConfig, AvatarGender, AvatarOutfit } from './types';
+import {
+  createEmoteTexture,
+  createFloorDecalTexture,
+  createLabelSpriteTexture,
+  createNametagTexture,
+  createTargetChipTexture,
+} from './textures';
+import type {
+  AnimatedHook,
+  AvatarConfig,
+  AvatarGender,
+  AvatarOutfit,
+  EmoteSymbol,
+} from './types';
 
 export const DEFAULT_AVATAR_CONFIG: AvatarConfig = {
   username: 'Guest',
@@ -9,12 +21,52 @@ export const DEFAULT_AVATAR_CONFIG: AvatarConfig = {
   outfit: 'neon_orange',
 };
 
+interface ActiveEmote {
+  sprite: THREE.Sprite;
+  mat: THREE.SpriteMaterial;
+  age: number;
+  duration: number;
+  baseY: number;
+  driftX: number;
+}
+
+const emoteTexCache = new WeakMap<MaterialPalette, Map<string, THREE.CanvasTexture>>();
+
+function getCachedEmoteTexture(
+  materials: MaterialPalette,
+  emoji: string,
+): THREE.CanvasTexture {
+  let map = emoteTexCache.get(materials);
+  if (!map) {
+    map = new Map<string, THREE.CanvasTexture>();
+    emoteTexCache.set(materials, map);
+  }
+  let tex = map.get(emoji);
+  if (!tex) {
+    tex = createEmoteTexture(materials.registry, emoji);
+    map.set(emoji, tex);
+  }
+  return tex;
+}
+
 export interface PlayerAvatarHandle {
   group: THREE.Group;
   updateWalkAnimation: (speedRatio: number, elapsed: number) => void;
   setRotationY: (rotY: number) => void;
   applyConfig: (config: AvatarConfig) => void;
   setVisible: (visible: boolean) => void;
+  spawnEmote: (emoji: EmoteSymbol) => void;
+  updateEmotes: (dt: number) => void;
+  dispose: () => void;
+}
+
+export interface RemoteAvatarHandle {
+  group: THREE.Group;
+  snapPose: (x: number, y: number, z: number, rotY: number) => void;
+  setTargetPose: (x: number, y: number, z: number, rotY: number) => void;
+  applyConfigIfChanged: (config: AvatarConfig) => void;
+  spawnEmote: (emoji: EmoteSymbol) => void;
+  update: (dt: number, elapsed: number) => void;
   dispose: () => void;
 }
 
@@ -23,6 +75,15 @@ export interface DestinationRingHandle {
   showAt: (x: number, z: number, y?: number) => void;
   hide: () => void;
   update: (dt: number) => void;
+  dispose: () => void;
+}
+
+export interface StationBeaconHandle {
+  group: THREE.Group;
+  animate: AnimatedHook;
+  setHighlighted: (active: boolean) => void;
+  x: number;
+  z: number;
 }
 
 export function getOutfitAppearance(
@@ -35,13 +96,19 @@ export function getOutfitAppearance(
     case 'legate_red':
       return { shirt: materials.poloRed, collar: materials.shirtWhite, accent: '#E53935' };
     case 'white_polo':
-      return { shirt: materials.shirtWhite, collar: materials.collarDark, accent: '#475569' };
+      return { shirt: materials.shirtWhite, collar: materials.collarDark, accent: '#64748B' };
     case 'black_tee':
       return { shirt: materials.shirtBlack, collar: materials.shirtWhite, accent: '#1E2228' };
   }
 }
 
-/** Shared lightweight low-poly geometries for avatars */
+function lerpAngle(current: number, target: number, t: number): number {
+  let diff = ((target - current + Math.PI) % (Math.PI * 2)) - Math.PI;
+  if (diff < -Math.PI) diff += Math.PI * 2;
+  return current + diff * t;
+}
+
+/** Smooth low-poly rounded "toy diorama" avatar builder */
 export function createAvatar(
   materials: MaterialPalette,
   shirtMat: THREE.Material,
@@ -63,6 +130,7 @@ export function createAvatar(
   leftLeg: THREE.Object3D;
   rightLeg: THREE.Object3D;
   bodyGroup: THREE.Group;
+  headTopY: number;
   ownedDisposables: Array<{ dispose: () => void }>;
 } {
   const group = new THREE.Group();
@@ -74,104 +142,103 @@ export function createAvatar(
   const collarMat = options?.collarMat ?? materials.shirtWhite;
 
   // Soft fake contact shadow on the floor (y = 0.016 avoids z-fighting)
-  const shadowGeo = new THREE.CircleGeometry(options?.seated ? 0.32 : 0.34, 16);
+  const shadowGeo = new THREE.CircleGeometry(options?.seated ? 0.3 : 0.32, 16);
   const shadow = new THREE.Mesh(shadowGeo, materials.contactShadow);
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.016;
   group.add(shadow);
 
-  const legPivotY = options?.seated ? 0.42 : 0.56;
-  const hipOffset = isFemale ? 0.095 : 0.11;
+  const legPivotY = options?.seated ? 0.42 : 0.54;
+  const hipOffset = isFemale ? 0.092 : 0.106;
 
-  // Left & Right Legs
-  const legGeo = new THREE.BoxGeometry(isFemale ? 0.145 : 0.16, 0.46, isFemale ? 0.165 : 0.18);
-  const shoeGeo = new THREE.BoxGeometry(isFemale ? 0.155 : 0.17, 0.1, 0.24);
+  // Rounded capsule legs & chunky low-poly sneakers
+  const legRadius = isFemale ? 0.07 : 0.078;
+  const legGeo = new THREE.CapsuleGeometry(legRadius, 0.28, 4, 8);
+  const shoeGeo = new THREE.CapsuleGeometry(isFemale ? 0.056 : 0.062, 0.09, 3, 7);
 
   const leftLeg = new THREE.Group();
   leftLeg.position.set(-hipOffset, legPivotY, 0);
   const leftLegMesh = new THREE.Mesh(legGeo, materials.navyPants);
-  leftLegMesh.position.y = -0.23;
+  leftLegMesh.position.y = -0.22;
   const leftShoe = new THREE.Mesh(shoeGeo, materials.sneakerWhite);
-  leftShoe.position.set(0, -0.49, 0.03);
+  leftShoe.rotation.x = Math.PI / 2;
+  leftShoe.position.set(0, -0.46, 0.035);
   leftLeg.add(leftLegMesh, leftShoe);
 
   const rightLeg = new THREE.Group();
   rightLeg.position.set(hipOffset, legPivotY, 0);
   const rightLegMesh = new THREE.Mesh(legGeo, materials.navyPants);
-  rightLegMesh.position.y = -0.23;
+  rightLegMesh.position.y = -0.22;
   const rightShoe = new THREE.Mesh(shoeGeo, materials.sneakerWhite);
-  rightShoe.position.set(0, -0.49, 0.03);
+  rightShoe.rotation.x = Math.PI / 2;
+  rightShoe.position.set(0, -0.46, 0.035);
   rightLeg.add(rightLegMesh, rightShoe);
 
   if (options?.seated) {
     leftLeg.rotation.x = -Math.PI / 2.2;
     rightLeg.rotation.x = -Math.PI / 2.2;
   }
-
   bodyGroup.add(leftLeg, rightLeg);
 
-  // Torso (Male standard / Female slightly slimmer)
-  const torsoW = isFemale ? 0.39 : 0.46;
-  const torsoH = isFemale ? 0.53 : 0.54;
-  const torsoD = isFemale ? 0.25 : 0.28;
-  const torsoY = options?.seated ? 0.72 : 0.86;
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(torsoW, torsoH, torsoD), shirtMat);
+  // Rounded capsule torso (squashed gently front-to-back for charming toy proportion)
+  const torsoY = options?.seated ? 0.72 : 0.85;
+  const torsoRadius = isFemale ? 0.19 : 0.215;
+  const torsoLen = isFemale ? 0.22 : 0.24;
+  const torso = new THREE.Mesh(
+    new THREE.CapsuleGeometry(torsoRadius, torsoLen, 4, 10),
+    shirtMat,
+  );
+  torso.scale.set(1.06, 1, 0.74);
   torso.position.y = torsoY;
   bodyGroup.add(torso);
 
-  // Polo collar trim accent
+  // Rounded polo collar ring + placket strip
   const collar = new THREE.Mesh(
-    new THREE.BoxGeometry(torsoW * 0.64, 0.075, torsoD + 0.02),
+    new THREE.CylinderGeometry(torsoRadius * 0.62, torsoRadius * 0.72, 0.08, 12),
     collarMat,
   );
-  collar.position.set(0, torsoY + torsoH * 0.5 - 0.015, 0);
+  collar.position.set(0, torsoY + torsoLen * 0.5 + torsoRadius * 0.84, 0);
   bodyGroup.add(collar);
 
-  // Small V-placket accent on chest
   const placket = new THREE.Mesh(
-    new THREE.BoxGeometry(0.06, 0.14, 0.02),
+    new THREE.CapsuleGeometry(0.022, 0.1, 3, 6),
     collarMat,
   );
-  placket.position.set(0, torsoY + torsoH * 0.5 - 0.11, torsoD * 0.5 + 0.008);
+  placket.position.set(0, torsoY + torsoLen * 0.5 + 0.04, torsoRadius * 0.74);
   bodyGroup.add(placket);
 
-  // Optional butcher apron
+  // Optional butcher/cashier apron
   if (options?.apron) {
-    const apron = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.04), materials.shirtWhite);
-    apron.position.set(0, torsoY - 0.14, torsoD * 0.5 + 0.015);
+    const apron = new THREE.Mesh(
+      new THREE.CapsuleGeometry(torsoRadius * 0.92, torsoLen * 0.72, 3, 8),
+      materials.shirtWhite,
+    );
+    apron.scale.set(0.95, 1, 0.25);
+    apron.position.set(0, torsoY - 0.12, torsoRadius * 0.66);
     bodyGroup.add(apron);
   }
 
-  // Arms
-  const armX = isFemale ? 0.265 : 0.3;
-  const armGeo = new THREE.BoxGeometry(isFemale ? 0.115 : 0.13, 0.42, isFemale ? 0.125 : 0.14);
-  const handGeo = new THREE.BoxGeometry(0.105, 0.105, 0.105);
+  // Rounded arms with sleeve caps & sphere hands
+  const armX = isFemale ? 0.255 : 0.29;
+  const sleeveGeo = new THREE.CapsuleGeometry(isFemale ? 0.068 : 0.075, 0.09, 3, 8);
+  const armGeo = new THREE.CapsuleGeometry(isFemale ? 0.052 : 0.058, 0.2, 3, 8);
+  const handGeo = new THREE.SphereGeometry(0.062, 8, 6);
 
-  const leftArm = new THREE.Group();
-  leftArm.position.set(-armX, torsoY + 0.19, 0);
-  const lSleeve = new THREE.Mesh(
-    new THREE.BoxGeometry(isFemale ? 0.135 : 0.15, 0.18, isFemale ? 0.145 : 0.16),
-    shirtMat,
-  );
-  lSleeve.position.y = -0.05;
-  const lArmMesh = new THREE.Mesh(armGeo, materials.skinTone);
-  lArmMesh.position.y = -0.24;
-  const lHand = new THREE.Mesh(handGeo, materials.skinTone);
-  lHand.position.y = -0.45;
-  leftArm.add(lSleeve, lArmMesh, lHand);
+  const makeArm = (side: -1 | 1): THREE.Group => {
+    const arm = new THREE.Group();
+    arm.position.set(side * armX, torsoY + 0.16, 0);
+    const sleeve = new THREE.Mesh(sleeveGeo, shirtMat);
+    sleeve.position.y = -0.05;
+    const forearm = new THREE.Mesh(armGeo, materials.skinTone);
+    forearm.position.y = -0.22;
+    const hand = new THREE.Mesh(handGeo, materials.skinTone);
+    hand.position.y = -0.36;
+    arm.add(sleeve, forearm, hand);
+    return arm;
+  };
 
-  const rightArm = new THREE.Group();
-  rightArm.position.set(armX, torsoY + 0.19, 0);
-  const rSleeve = new THREE.Mesh(
-    new THREE.BoxGeometry(isFemale ? 0.135 : 0.15, 0.18, isFemale ? 0.145 : 0.16),
-    shirtMat,
-  );
-  rSleeve.position.y = -0.05;
-  const rArmMesh = new THREE.Mesh(armGeo, materials.skinTone);
-  rArmMesh.position.y = -0.24;
-  const rHand = new THREE.Mesh(handGeo, materials.skinTone);
-  rHand.position.y = -0.45;
-  rightArm.add(rSleeve, rArmMesh, rHand);
+  const leftArm = makeArm(-1);
+  const rightArm = makeArm(1);
 
   if (options?.holdingTablet) {
     rightArm.rotation.x = -0.95;
@@ -180,65 +247,91 @@ export function createAvatar(
       new THREE.BoxGeometry(0.24, 0.03, 0.32),
       materials.blackMetal,
     );
-    tabletFrame.position.set(0, -0.46, 0.12);
+    tabletFrame.position.set(0, -0.38, 0.12);
     const tabletScreen = new THREE.Mesh(
       new THREE.BoxGeometry(0.2, 0.036, 0.27),
       materials.screenGlow,
     );
-    tabletScreen.position.set(0, -0.46, 0.12);
+    tabletScreen.position.set(0, -0.38, 0.12);
     rightArm.add(tabletFrame, tabletScreen);
   } else if (options?.seated) {
-    leftArm.rotation.x = -0.7;
-    rightArm.rotation.x = -0.7;
+    leftArm.rotation.x = -0.72;
+    rightArm.rotation.x = -0.72;
   }
-
   bodyGroup.add(leftArm, rightArm);
 
-  // Head
-  const headY = torsoY + 0.49;
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.38, 0.36), materials.skinTone);
+  // Smooth rounded sphere head (slightly cute oversized toy diorama ratio)
+  const headY = torsoY + 0.48;
+  const headRadius = 0.215;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(headRadius, 12, 10), materials.skinTone);
+  head.scale.set(1.02, 0.98, 0.96);
   head.position.y = headY;
   bodyGroup.add(head);
 
-  // Hair (short cap for male; longer side drapes + angled ponytail for female)
+  // Hair styling
   const hairMat = options?.hairColor
     ? new THREE.MeshLambertMaterial({ color: options.hairColor })
     : materials.hairDark;
   if (options?.hairColor) ownedDisposables.push(hairMat);
 
-  const hairTop = new THREE.Mesh(new THREE.BoxGeometry(0.41, 0.14, 0.39), hairMat);
-  hairTop.position.set(0, headY + 0.16, -0.01);
-  bodyGroup.add(hairTop);
+  // Rounded hair cap wrapping top/back of sphere head
+  const hairCap = new THREE.Mesh(
+    new THREE.SphereGeometry(headRadius * 1.07, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.56),
+    hairMat,
+  );
+  hairCap.position.set(0, headY + 0.012, -0.015);
+  hairCap.rotation.x = -0.28;
+  bodyGroup.add(hairCap);
 
   if (isFemale) {
-    const hairBackLong = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.34, 0.14), hairMat);
-    hairBackLong.position.set(0, headY + 0.0, -0.15);
-    const sideLockL = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.28, 0.2), hairMat);
-    sideLockL.position.set(-0.19, headY - 0.02, -0.04);
-    const sideLockR = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.28, 0.2), hairMat);
-    sideLockR.position.set(0.19, headY - 0.02, -0.04);
-    // Hair tie + playful low-poly ponytail behind head
-    const hairTie = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.08), collarMat);
-    hairTie.position.set(0, headY + 0.06, -0.22);
-    const ponytail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.3, 0.14), hairMat);
-    ponytail.position.set(0, headY - 0.08, -0.28);
-    ponytail.rotation.x = 0.28;
-    bodyGroup.add(hairBackLong, sideLockL, sideLockR, hairTie, ponytail);
+    // Soft side drapes & playful rounded ponytail
+    const lockGeo = new THREE.CapsuleGeometry(0.056, 0.18, 3, 7);
+    const lockL = new THREE.Mesh(lockGeo, hairMat);
+    lockL.position.set(-0.185, headY - 0.05, -0.04);
+    const lockR = new THREE.Mesh(lockGeo, hairMat);
+    lockR.position.set(0.185, headY - 0.05, -0.04);
+    const backHair = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.135, 0.1, 3, 8),
+      hairMat,
+    );
+    backHair.scale.set(1.2, 1, 0.55);
+    backHair.position.set(0, headY - 0.06, -0.175);
+
+    const hairTie = new THREE.Mesh(
+      new THREE.TorusGeometry(0.06, 0.022, 6, 12),
+      collarMat,
+    );
+    hairTie.position.set(0, headY + 0.04, -0.22);
+
+    const ponytail = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.068, 0.18, 3, 8),
+      hairMat,
+    );
+    ponytail.position.set(0, headY - 0.09, -0.285);
+    ponytail.rotation.x = 0.36;
+    bodyGroup.add(lockL, lockR, backHair, hairTie, ponytail);
   } else {
-    const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.41, 0.24, 0.11), hairMat);
-    hairBack.position.set(0, headY + 0.05, -0.15);
-    bodyGroup.add(hairBack);
+    // Subtle rounded front tuft / back fullness for male
+    const backCap = new THREE.Mesh(
+      new THREE.SphereGeometry(headRadius * 0.96, 10, 6),
+      hairMat,
+    );
+    backCap.scale.set(1.04, 0.65, 0.68);
+    backCap.position.set(0, headY + 0.02, -0.1);
+    bodyGroup.add(backCap);
   }
 
-  // Eyes (facing +Z)
-  const eyeGeo = new THREE.BoxGeometry(0.055, 0.055, 0.02);
+  // Glossy bead eyes facing +Z
+  const eyeGeo = new THREE.SphereGeometry(0.028, 7, 6);
   const leftEye = new THREE.Mesh(eyeGeo, materials.blackMetal);
-  leftEye.position.set(-0.085, headY + 0.01, 0.182);
+  leftEye.position.set(-0.072, headY - 0.005, 0.188);
   const rightEye = new THREE.Mesh(eyeGeo, materials.blackMetal);
-  rightEye.position.set(0.085, headY + 0.01, 0.182);
+  rightEye.position.set(0.072, headY - 0.005, 0.188);
   bodyGroup.add(leftEye, rightEye);
 
-  // Floating nametag sprite (dynamic disposable for player, cached for static labels)
+  const headTopY = headY + headRadius;
+
+  // Compact sleek dark nametag pill
   if (options?.nametagText) {
     const { texture, aspect } = createNametagTexture(
       options.nametagText,
@@ -251,9 +344,9 @@ export function createAvatar(
     });
     ownedDisposables.push(texture, spriteMat);
     const badge = new THREE.Sprite(spriteMat);
-    const h = 0.54;
-    badge.scale.set(h * aspect * 0.72, h, 1);
-    badge.position.y = headY + 0.66;
+    const h = 0.35;
+    badge.scale.set(h * aspect, h, 1);
+    badge.position.y = headTopY + 0.34;
     badge.renderOrder = 25;
     group.add(badge);
   } else if (options?.withYouTag) {
@@ -270,14 +363,14 @@ export function createAvatar(
     });
     ownedDisposables.push(spriteMat);
     const badge = new THREE.Sprite(spriteMat);
-    const h = 0.56;
-    badge.scale.set(h * aspect * 0.68, h * 0.96, 1);
-    badge.position.y = headY + 0.66;
+    const h = 0.36;
+    badge.scale.set(h * aspect * 0.72, h, 1);
+    badge.position.y = headTopY + 0.34;
     badge.renderOrder = 25;
     group.add(badge);
   }
 
-  return { group, leftArm, rightArm, leftLeg, rightLeg, bodyGroup, ownedDisposables };
+  return { group, leftArm, rightArm, leftLeg, rightLeg, bodyGroup, headTopY, ownedDisposables };
 }
 
 export function createPlayerAvatar(
@@ -288,6 +381,7 @@ export function createPlayerAvatar(
   let phase = 0;
   let currentRotY = 0;
   let currentBuild: ReturnType<typeof createAvatar> | null = null;
+  const activeEmotes: ActiveEmote[] = [];
 
   const disposeCurrent = () => {
     if (!currentBuild) return;
@@ -318,6 +412,57 @@ export function createPlayerAvatar(
 
   rebuild(initialConfig);
 
+  const spawnEmote = (emoji: EmoteSymbol) => {
+    const tex = getCachedEmoteTexture(materials, emoji);
+    const mat = new THREE.SpriteMaterial({
+      map: tex,
+      transparent: true,
+      depthTest: false,
+      opacity: 1,
+    });
+    const sprite = new THREE.Sprite(mat);
+    const baseY = (currentBuild?.headTopY ?? 1.54) + 0.62;
+    const driftX = (Math.random() - 0.5) * 0.28;
+    sprite.position.set(driftX * 0.25, baseY, 0);
+    sprite.scale.set(0.01, 0.01, 1);
+    sprite.renderOrder = 32;
+    rootGroup.add(sprite);
+    activeEmotes.push({
+      sprite,
+      mat,
+      age: 0,
+      duration: 1.85,
+      baseY,
+      driftX,
+    });
+    // Cap stacked emotes so spam cannot hurt mobile FPS
+    while (activeEmotes.length > 4) {
+      const oldest = activeEmotes.shift()!;
+      rootGroup.remove(oldest.sprite);
+      oldest.mat.dispose();
+    }
+  };
+
+  const updateEmotes = (dt: number) => {
+    for (let i = activeEmotes.length - 1; i >= 0; i--) {
+      const em = activeEmotes[i];
+      em.age += dt;
+      const t = em.age / em.duration;
+      if (t >= 1) {
+        rootGroup.remove(em.sprite);
+        em.mat.dispose();
+        activeEmotes.splice(i, 1);
+        continue;
+      }
+      // Pop-in scale then gentle settle
+      const scale = t < 0.14 ? 0.1 + (t / 0.14) * 0.58 : 0.68 - Math.max(0, t - 0.6) * 0.22;
+      em.sprite.scale.set(scale, scale, 1);
+      em.sprite.position.y = em.baseY + t * 1.15;
+      em.sprite.position.x = em.driftX * t;
+      em.mat.opacity = t > 0.62 ? (1 - t) / 0.38 : 1;
+    }
+  };
+
   return {
     group: rootGroup,
     setRotationY: (rotY: number) => {
@@ -332,8 +477,15 @@ export function createPlayerAvatar(
     setVisible: (visible: boolean) => {
       rootGroup.visible = visible;
     },
+    spawnEmote,
+    updateEmotes,
     dispose: () => {
       disposeCurrent();
+      for (const em of activeEmotes) {
+        rootGroup.remove(em.sprite);
+        em.mat.dispose();
+      }
+      activeEmotes.length = 0;
     },
     updateWalkAnimation: (speedRatio: number, elapsed: number) => {
       if (!currentBuild) return;
@@ -341,19 +493,81 @@ export function createPlayerAvatar(
       const moving = THREE.MathUtils.clamp(speedRatio, 0, 1);
       if (moving > 0.02) {
         phase += 0.22 * moving;
-        const swing = Math.sin(phase * 1.45) * 0.65 * moving;
+        const swing = Math.sin(phase * 1.45) * 0.62 * moving;
         leftLeg.rotation.x = swing;
         rightLeg.rotation.x = -swing;
-        leftArm.rotation.x = -swing * 0.8;
-        rightArm.rotation.x = swing * 0.8;
-        bodyGroup.position.y = Math.abs(Math.sin(phase * 1.45)) * 0.065 * moving;
+        leftArm.rotation.x = -swing * 0.78;
+        rightArm.rotation.x = swing * 0.78;
+        bodyGroup.position.y = Math.abs(Math.sin(phase * 1.45)) * 0.06 * moving;
       } else {
         leftLeg.rotation.x *= 0.82;
         rightLeg.rotation.x *= 0.82;
         leftArm.rotation.x *= 0.82;
         rightArm.rotation.x *= 0.82;
-        bodyGroup.position.y = Math.sin(elapsed * 2.4) * 0.014;
+        bodyGroup.position.y = Math.sin(elapsed * 2.4) * 0.012;
       }
+    },
+  };
+}
+
+/**
+ * Reusable remote multiplayer avatar supporting smooth position/rotation lerping,
+ * dynamic nametag/outfit updates, and floating emote reactions.
+ */
+export function createRemoteAvatar(
+  materials: MaterialPalette,
+  initialConfig: AvatarConfig,
+): RemoteAvatarHandle {
+  const handle = createPlayerAvatar(materials, initialConfig);
+  let lastConfig: AvatarConfig = { ...initialConfig };
+  const targetPos = new THREE.Vector3(0, 0, 0);
+  let targetRotY = 0;
+  let currentRotY = 0;
+
+  return {
+    group: handle.group,
+    snapPose: (x: number, y: number, z: number, rotY: number) => {
+      targetPos.set(x, y, z);
+      handle.group.position.set(x, y, z);
+      targetRotY = rotY;
+      currentRotY = rotY;
+      handle.setRotationY(rotY);
+    },
+    setTargetPose: (x: number, y: number, z: number, rotY: number) => {
+      targetPos.set(x, y, z);
+      targetRotY = rotY;
+    },
+    applyConfigIfChanged: (config: AvatarConfig) => {
+      if (
+        config.username !== lastConfig.username ||
+        config.gender !== lastConfig.gender ||
+        config.outfit !== lastConfig.outfit
+      ) {
+        lastConfig = { ...config };
+        handle.applyConfig(config);
+      }
+    },
+    spawnEmote: (emoji: EmoteSymbol) => {
+      handle.spawnEmote(emoji);
+    },
+    update: (dt: number, elapsed: number) => {
+      const prevX = handle.group.position.x;
+      const prevZ = handle.group.position.z;
+      const t = 1 - Math.exp(-10 * dt);
+      handle.group.position.lerp(targetPos, t);
+      currentRotY = lerpAngle(currentRotY, targetRotY, t);
+      handle.setRotationY(currentRotY);
+
+      const movedSpeed = Math.hypot(
+        handle.group.position.x - prevX,
+        handle.group.position.z - prevZ,
+      ) / Math.max(0.008, dt);
+      const speedRatio = THREE.MathUtils.clamp(movedSpeed / 3.8, 0, 1);
+      handle.updateWalkAnimation(speedRatio > 0.06 ? speedRatio : 0, elapsed);
+      handle.updateEmotes(dt);
+    },
+    dispose: () => {
+      handle.dispose();
     },
   };
 }
@@ -435,28 +649,43 @@ export function createDestinationRing(): DestinationRingHandle {
       const innerPulse = 1 + Math.sin(timer * 6) * 0.07;
       inner.scale.set(innerPulse, innerPulse, 1);
     },
+    dispose: () => {
+      innerGeo.dispose();
+      innerMat.dispose();
+      outerGeo.dispose();
+      outerMat.dispose();
+      centerGeo.dispose();
+      centerMat.dispose();
+    },
   };
 }
 
-/** Creates a pulsing emissive floor beacon ring for interactive SOP stations */
+/**
+ * Creates a pulsing floor beacon ring for interactive SOP stations, with an
+ * optional target arrow + compact chip shown ONLY when highlighted as next step.
+ */
 export function createStationBeacon(
+  materials: MaterialPalette,
   x: number,
   z: number,
   colorHex: number,
   radius = 0.72,
-): { group: THREE.Group; animate: AnimatedHook } {
+  targetChipText?: string,
+  accentHex?: string,
+): StationBeaconHandle {
   const group = new THREE.Group();
   group.position.set(x, 0.024, z);
 
+  const baseMat = new THREE.MeshBasicMaterial({
+    color: colorHex,
+    side: THREE.DoubleSide,
+    transparent: true,
+    opacity: 0.75,
+    depthWrite: false,
+  });
   const baseRing = new THREE.Mesh(
     new THREE.RingGeometry(radius * 0.78, radius, 32),
-    new THREE.MeshBasicMaterial({
-      color: colorHex,
-      side: THREE.DoubleSide,
-      transparent: true,
-      opacity: 0.85,
-      depthWrite: false,
-    }),
+    baseMat,
   );
   baseRing.rotation.x = -Math.PI / 2;
 
@@ -464,39 +693,132 @@ export function createStationBeacon(
     color: colorHex,
     side: THREE.DoubleSide,
     transparent: true,
-    opacity: 0.55,
+    opacity: 0.48,
     depthWrite: false,
   });
-  const pulseRing = new THREE.Mesh(new THREE.RingGeometry(radius * 0.82, radius * 1.05, 32), pulseMat);
+  const pulseRing = new THREE.Mesh(
+    new THREE.RingGeometry(radius * 0.82, radius * 1.05, 32),
+    pulseMat,
+  );
   pulseRing.rotation.x = -Math.PI / 2;
 
+  const fillMat = new THREE.MeshBasicMaterial({
+    color: colorHex,
+    side: THREE.DoubleSide,
+    transparent: true,
+    opacity: 0.14,
+    depthWrite: false,
+  });
   const fillDisc = new THREE.Mesh(
     new THREE.CircleGeometry(radius * 0.78, 32),
-    new THREE.MeshBasicMaterial({
-      color: colorHex,
-      side: THREE.DoubleSide,
-      transparent: true,
-      opacity: 0.16,
-      depthWrite: false,
-    }),
+    fillMat,
   );
   fillDisc.rotation.x = -Math.PI / 2;
   fillDisc.position.y = -0.002;
 
-  group.add(fillDisc, baseRing, pulseRing);
+  // Bouncing downward arrow + compact chip (visible ONLY when highlighted as active target)
+  const targetGroup = new THREE.Group();
+  targetGroup.visible = false;
+  targetGroup.position.y = 2.05;
+
+  const arrowMat = new THREE.MeshBasicMaterial({ color: colorHex });
+  const arrowHead = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.44, 6), arrowMat);
+  arrowHead.rotation.x = Math.PI;
+  arrowHead.position.y = 0;
+
+  const arrowStem = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.08, 0.08, 0.34, 6),
+    arrowMat,
+  );
+  arrowStem.position.y = 0.34;
+  targetGroup.add(arrowHead, arrowStem);
+
+  if (targetChipText) {
+    const cssColor = accentHex ?? `#${colorHex.toString(16).padStart(6, '0')}`;
+    const { texture, aspect } = createTargetChipTexture(
+      materials.registry,
+      targetChipText,
+      cssColor,
+    );
+    const chipMat = new THREE.SpriteMaterial({
+      map: texture,
+      transparent: true,
+      depthTest: false,
+    });
+    const chip = new THREE.Sprite(chipMat);
+    const h = 0.46;
+    chip.scale.set(h * aspect, h, 1);
+    chip.position.y = 0.88;
+    chip.renderOrder = 22;
+    targetGroup.add(chip);
+  }
+
+  group.add(fillDisc, baseRing, pulseRing, targetGroup);
+
+  let highlighted = false;
 
   const animate: AnimatedHook = (elapsed) => {
-    const cycle = (elapsed * 0.85 + (x * 0.13 + z * 0.07)) % 1;
+    const speed = highlighted ? 1.45 : 0.8;
+    const cycle = (elapsed * speed + (x * 0.13 + z * 0.07)) % 1;
     const norm = cycle < 0 ? cycle + 1 : cycle;
-    const s = 1 + norm * 0.52;
+    const s = 1 + norm * (highlighted ? 0.78 : 0.45);
     pulseRing.scale.set(s, s, 1);
-    pulseMat.opacity = (1 - norm) * 0.52;
+    pulseMat.opacity = (1 - norm) * (highlighted ? 0.82 : 0.42);
+    baseMat.opacity = highlighted ? 0.98 : 0.65;
+    fillMat.opacity = highlighted ? 0.28 + Math.sin(elapsed * 4) * 0.08 : 0.12;
+    if (highlighted) {
+      targetGroup.position.y = 2.08 + Math.sin(elapsed * 4.2) * 0.22;
+      targetGroup.rotation.y = elapsed * 1.4;
+    }
   };
 
-  return { group, animate };
+  return {
+    group,
+    animate,
+    x,
+    z,
+    setHighlighted: (active: boolean) => {
+      highlighted = active;
+      targetGroup.visible = active;
+    },
+  };
 }
 
-/** Creates a crisp floating pill label sprite above a room/station */
+/** Creates a sleek flat architectural floor decal at y = 0.014 */
+export function createFloorDecal(
+  materials: MaterialPalette,
+  title: string,
+  subtitle: string | undefined,
+  accentColor: string,
+  x: number,
+  z: number,
+  width: number,
+  rotY = 0,
+  y = 0.014,
+): THREE.Mesh {
+  const { texture, aspect } = createFloorDecalTexture(
+    materials.registry,
+    title,
+    subtitle,
+    accentColor,
+  );
+  const height = width / aspect;
+  const mat = new THREE.MeshBasicMaterial({
+    map: texture,
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), mat);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.rotation.z = rotY;
+  mesh.position.set(x, y, z);
+  mesh.renderOrder = 2;
+  return mesh;
+}
+
+/** Creates a crisp floating pill label sprite above a room/station (retained for special markers) */
 export function createWorldLabel(
   materials: MaterialPalette,
   text: string,

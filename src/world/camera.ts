@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { CameraMode } from './types';
+import type { CameraMode, HostCameraPreset } from './types';
 
 const ISO_DIR = new THREE.Vector3(1, 1.06, 1).normalize();
 const ISO_DIST = 48;
@@ -18,6 +18,7 @@ export class IsometricCameraController {
   private targetPos = new THREE.Vector3();
   private currentLook = new THREE.Vector3();
   private panOffset = new THREE.Vector3();
+  private presetCenter: THREE.Vector3 | null = null;
   private desiredFrustum = 16;
   private currentFrustum = 16;
   private aspect = 16 / 9;
@@ -71,7 +72,7 @@ export class IsometricCameraController {
 
   public resize(width: number, height: number): void {
     this.aspect = Math.max(0.4, width / Math.max(1, height));
-    if (this.mode === 'overview') {
+    if (this.mode === 'overview' && !this.presetCenter) {
       this.desiredFrustum = this.computeOverviewFrustum();
     }
     this.fpCamera.aspect = this.aspect;
@@ -88,16 +89,39 @@ export class IsometricCameraController {
   public setMode(nextMode: CameraMode, currentAvatarRotY?: number): void {
     this.mode = nextMode;
     this.panOffset.set(0, 0, 0);
+    this.presetCenter = null;
     if (nextMode === 'overview') {
       this.desiredFrustum = this.computeOverviewFrustum();
     } else if (nextMode === 'isometric') {
       this.desiredFrustum = this.aspect < 0.85 ? 19 : 16;
     } else {
-      // Align 1st-person look direction with the avatar's facing (+Z avatar -> yaw = rotY + PI)
       if (currentAvatarRotY !== undefined) {
         this.fpYaw = currentAvatarRotY + Math.PI;
       }
       this.fpPitch = -0.06;
+    }
+  }
+
+  public focusPreset(preset: HostCameraPreset): void {
+    this.mode = 'overview';
+    this.panOffset.set(0, 0, 0);
+    switch (preset) {
+      case 'overview':
+        this.presetCenter = new THREE.Vector3(OVERVIEW_CENTER[0], 0.4, OVERVIEW_CENTER[1]);
+        this.desiredFrustum = this.computeOverviewFrustum();
+        break;
+      case 'office':
+        this.presetCenter = new THREE.Vector3(5.75, 0.4, -7.5);
+        this.desiredFrustum = 16.5;
+        break;
+      case 'giant':
+        this.presetCenter = new THREE.Vector3(-8.5, 0.4, 5.5);
+        this.desiredFrustum = 12.5;
+        break;
+      case 'operations':
+        this.presetCenter = new THREE.Vector3(7.25, 2.0, -12.6);
+        this.desiredFrustum = 10.5;
+        break;
     }
   }
 
@@ -111,6 +135,7 @@ export class IsometricCameraController {
 
   public recenter(): void {
     this.panOffset.set(0, 0, 0);
+    this.presetCenter = null;
   }
 
   public zoomBy(deltaFactor: number): void {
@@ -173,7 +198,11 @@ export class IsometricCameraController {
     }
 
     if (this.mode === 'overview') {
-      this.targetPos.set(OVERVIEW_CENTER[0], 0.4, OVERVIEW_CENTER[1]).add(this.panOffset);
+      if (this.presetCenter) {
+        this.targetPos.copy(this.presetCenter).add(this.panOffset);
+      } else {
+        this.targetPos.set(OVERVIEW_CENTER[0], 0.4, OVERVIEW_CENTER[1]).add(this.panOffset);
+      }
     } else {
       this.targetPos.set(playerX, playerY, playerZ).add(this.panOffset);
     }

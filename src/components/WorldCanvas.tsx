@@ -1,11 +1,34 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, type MutableRefObject } from 'react';
 import * as THREE from 'three';
-import { createDestinationRing, createPlayerAvatar } from '../world/buildAvatar';
+import type { RemotePlayerState } from '../lib/useMultiplayer';
+import {
+  isPointLockedByPhase,
+  isStationLockedByPhase,
+  isZoneIdLockedByPhase,
+  SOP_STATION_LIST,
+  SOP_STATIONS,
+} from '../state/sopState';
+import {
+  createDestinationRing,
+  createPlayerAvatar,
+  createRemoteAvatar,
+  type RemoteAvatarHandle,
+  type StationBeaconHandle,
+} from '../world/buildAvatar';
 import { buildIslands } from '../world/buildIslands';
 import { buildOffice } from '../world/buildOffice';
 import { IsometricCameraController } from '../world/camera';
 import { createMaterialPalette } from '../world/materials';
-import type { AvatarConfig, CameraMode, ZoneDef, ZoneId } from '../world/types';
+import type {
+  AvatarConfig,
+  CameraMode,
+  EmoteSymbol,
+  HostCameraPreset,
+  HostPhase,
+  SopStationId,
+  ZoneDef,
+  ZoneId,
+} from '../world/types';
 import {
   findPath,
   getFloorHeight,
@@ -22,14 +45,26 @@ export interface WorldCanvasHandle {
   jumpToZone: (zoneId: ZoneId) => void;
   updateAvatarConfig: (config: AvatarConfig) => void;
   setVirtualMove: (right: number, forward: number) => void;
+  focusCameraPreset: (preset: HostCameraPreset) => void;
+  triggerLocalEmote: (emoji: EmoteSymbol) => void;
+  triggerRemoteEmote: (playerId: string, emoji: EmoteSymbol) => void;
+  walkToStationAndInteract: (stationId: SopStationId) => void;
 }
 
 interface WorldCanvasProps {
   isHostMode: boolean;
   initialAvatarConfig: AvatarConfig;
+  targetStation: SopStationId | null;
+  hostPhase: HostPhase;
+  remotePlayersRef: MutableRefObject<Map<string, RemotePlayerState>>;
+  presenceVersion: number;
   onZoneChange: (zone: ZoneDef | null) => void;
   onCameraModeChange: (mode: CameraMode) => void;
   onPannedChange: (isPanned: boolean) => void;
+  onNearbyStationChange: (station: SopStationId | null) => void;
+  onInteractStation: (station: SopStationId) => void;
+  onZoneLockedToast: () => void;
+  onLocalPositionChange: (x: number, y: number, z: number, rotY: number) => void;
 }
 
 function lerpAngle(current: number, target: number, t: number): number {
@@ -40,19 +75,46 @@ function lerpAngle(current: number, target: number, t: number): number {
 
 export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
   function WorldCanvas(
-    { isHostMode, initialAvatarConfig, onZoneChange, onCameraModeChange, onPannedChange },
+    {
+      isHostMode,
+      initialAvatarConfig,
+      targetStation,
+      hostPhase,
+      remotePlayersRef,
+      presenceVersion,
+      onZoneChange,
+      onCameraModeChange,
+      onPannedChange,
+      onNearbyStationChange,
+      onInteractStation,
+      onZoneLockedToast,
+      onLocalPositionChange,
+    },
     ref,
   ) {
     const containerRef = useRef<HTMLDivElement | null>(null);
     const controllerRef = useRef<IsometricCameraController | null>(null);
     const virtualMoveRef = useRef<{ right: number; forward: number }>({ right: 0, forward: 0 });
     const initialAvatarRef = useRef<AvatarConfig>(initialAvatarConfig);
+    const targetStationRef = useRef<SopStationId | null>(targetStation);
+    const hostPhaseRef = useRef<HostPhase>(hostPhase);
+    const lastToastRef = useRef<number>(0);
+
+    const beaconsRef = useRef<Partial<Record<SopStationId, StationBeaconHandle>>>({});
+    const barrierRefs = useRef<{
+      lobby: THREE.Mesh | null;
+      sales: THREE.Mesh | null;
+      warehouse: THREE.Mesh | null;
+    }>({ lobby: null, sales: null, warehouse: null });
+    const syncRemoteAvatarsRef = useRef<() => void>(() => {});
+    const remoteAvatarsMapRef = useRef<Map<string, RemoteAvatarHandle>>(new Map());
 
     const stateRef = useRef<{
       x: number;
       z: number;
       rotY: number;
       path: Array<[number, number]>;
+      pendingInteractStation: SopStationId | null;
       ring: ReturnType<typeof createDestinationRing> | null;
       avatar: ReturnType<typeof createPlayerAvatar> | null;
     }>({
@@ -60,12 +122,65 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
       z: PLAYER_SPAWN[1],
       rotY: Math.PI * 0.5,
       path: [],
+      pendingInteractStation: null,
       ring: null,
       avatar: null,
     });
 
-    const callbacksRef = useRef({ onZoneChange, onCameraModeChange, onPannedChange });
-    callbacksRef.current = { onZoneChange, onCameraModeChange, onPannedChange };
+    const callbacksRef = useRef({
+      onZoneChange,
+      onCameraModeChange,
+      onPannedChange,
+      onNearbyStationChange,
+      onInteractStation,
+      onZoneLockedToast,
+      onLocalPositionChange,
+    });
+    callbacksRef.current = {
+      onZoneChange,
+      onCameraModeChange,
+      onPannedChange,
+      onNearbyStationChange,
+      onInteractStation,
+      onZoneLockedToast,
+      onLocalPositionChange,
+    };
+
+    const fireLockedToast = () => {
+      const now = performance.now();
+      if (now - lastToastRef.current > 1800) {
+        lastToastRef.current = now;
+        callbacksRef.current.onZoneLockedToast();
+      }
+    };
+
+    // Sync target beacon highlights whenever targetStation changes
+    useEffect(() => {
+      targetStationRef.current = targetStation;
+      const map = beaconsRef.current;
+      (Object.keys(map) as SopStationId[]).forEach((id) => {
+        map[id]?.setHighlighted(id === targetStation);
+      });
+    }, [targetStation]);
+
+    // Sync visual phase barriers whenever hostPhase changes
+    useEffect(() => {
+      hostPhaseRef.current = hostPhase;
+      const b = barrierRefs.current;
+      if (b.lobby) b.lobby.visible = hostPhase === 'LOBBY_ONLY';
+      if (b.sales) b.sales.visible = hostPhase === 'ACT1_GIANT';
+      if (b.warehouse) b.warehouse.visible = hostPhase === 'ACT1_GIANT';
+      if (hostPhase !== 'FREE_ROAM' && hostPhase !== 'ACT2_FULL_SOP') {
+        stateRef.current.path = [];
+        stateRef.current.pendingInteractStation = null;
+        stateRef.current.ring?.hide();
+      }
+    }, [hostPhase]);
+
+    // Sync remote multiplayer avatar meshes on presence updates
+    useEffect(() => {
+      syncRemoteAvatarsRef.current();
+    }, [presenceVersion]);
 
     useImperativeHandle(ref, () => ({
       setCameraMode: (mode: CameraMode) => {
@@ -75,6 +190,7 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
         ctrl.setMode(mode, st.rotY);
         if (mode === 'first_person') {
           st.path = [];
+          st.pendingInteractStation = null;
           st.ring?.hide();
           st.avatar?.setVisible(false);
         } else {
@@ -89,7 +205,19 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
         ctrl.recenter();
         callbacksRef.current.onPannedChange(false);
       },
+      focusCameraPreset: (preset: HostCameraPreset) => {
+        const ctrl = controllerRef.current;
+        if (!ctrl) return;
+        ctrl.focusPreset(preset);
+        stateRef.current.avatar?.setVisible(true);
+        callbacksRef.current.onCameraModeChange('overview');
+        callbacksRef.current.onPannedChange(false);
+      },
       jumpToZone: (zoneId: ZoneId) => {
+        if (!isHostMode && isZoneIdLockedByPhase(hostPhaseRef.current, zoneId)) {
+          fireLockedToast();
+          return;
+        }
         const zone = getZoneById(zoneId);
         const ctrl = controllerRef.current;
         if (!zone || !ctrl) return;
@@ -100,6 +228,7 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
         st.x = tx;
         st.z = tz;
         st.path = [];
+        st.pendingInteractStation = null;
         st.ring?.hide();
         st.avatar?.group.position.set(tx, ty, tz);
 
@@ -117,6 +246,33 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
       },
       setVirtualMove: (right: number, forward: number) => {
         virtualMoveRef.current = { right, forward };
+      },
+      triggerLocalEmote: (emoji: EmoteSymbol) => {
+        stateRef.current.avatar?.spawnEmote(emoji);
+      },
+      triggerRemoteEmote: (playerId: string, emoji: EmoteSymbol) => {
+        remoteAvatarsMapRef.current.get(playerId)?.spawnEmote(emoji);
+      },
+      walkToStationAndInteract: (stationId: SopStationId) => {
+        if (isStationLockedByPhase(hostPhaseRef.current, stationId)) {
+          fireLockedToast();
+          return;
+        }
+        const meta = SOP_STATIONS[stationId];
+        const st = stateRef.current;
+        const py = getFloorHeight(st.x, st.z);
+        const dist = Math.hypot(st.x - meta.pos[0], st.z - meta.pos[2]);
+        if (dist <= meta.radius && Math.abs(py - meta.pos[1]) < 0.8) {
+          callbacksRef.current.onInteractStation(stationId);
+          return;
+        }
+        const path = findPath(st.x, st.z, meta.pos[0], meta.pos[2], hostPhaseRef.current);
+        if (path.length > 0) {
+          st.path = path;
+          st.pendingInteractStation = stationId;
+          const [gx, gz] = path[path.length - 1];
+          st.ring?.showAt(gx, gz, getFloorHeight(gx, gz));
+        }
       },
     }));
 
@@ -154,7 +310,7 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
       fillLight.position.set(-22, 18, -16);
       scene.add(fillLight);
 
-      // Subtle architectural backdrop grid plane far underneath diorama
+      // Subtle architectural backdrop disc underneath diorama
       const skyBase = new THREE.Mesh(
         new THREE.CircleGeometry(75, 48),
         new THREE.MeshBasicMaterial({ color: 0xd0dfeb, depthWrite: false }),
@@ -170,6 +326,67 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
       const avatar = createPlayerAvatar(materials, initialAvatarRef.current);
       const ring = createDestinationRing();
 
+      beaconsRef.current = { ...office.beacons, ...islands.beacons };
+      (Object.keys(beaconsRef.current) as SopStationId[]).forEach((id) => {
+        beaconsRef.current[id]?.setHighlighted(id === targetStationRef.current);
+      });
+
+      // Subtle translucent phase barrier walls for Presenter locks
+      const barrierMat = new THREE.MeshBasicMaterial({
+        color: 0xff5e00,
+        transparent: true,
+        opacity: 0.34,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const lobbyBarrier = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.5, 2.0), barrierMat);
+      lobbyBarrier.position.set(-1.62, 0.75, -3.2);
+      lobbyBarrier.visible = hostPhaseRef.current === 'LOBBY_ONLY';
+
+      const salesBarrier = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.5, 2.0), barrierMat);
+      salesBarrier.position.set(-9.6, 0.75, -3.2);
+      salesBarrier.visible = hostPhaseRef.current === 'ACT1_GIANT';
+
+      const warehouseBarrier = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.5, 0.14), barrierMat);
+      warehouseBarrier.position.set(-8.5, 0.75, -5.12);
+      warehouseBarrier.visible = hostPhaseRef.current === 'ACT1_GIANT';
+
+      barrierRefs.current = {
+        lobby: lobbyBarrier,
+        sales: salesBarrier,
+        warehouse: warehouseBarrier,
+      };
+
+      // Remote players group (ZERO player-to-player collision)
+      const remoteGroup = new THREE.Group();
+      remoteGroup.name = 'remote-players';
+      const remoteAvatars = new Map<string, RemoteAvatarHandle>();
+      remoteAvatarsMapRef.current = remoteAvatars;
+
+      const syncRemoteAvatars = () => {
+        const dataMap = remotePlayersRef.current;
+        for (const [id, handle] of Array.from(remoteAvatars.entries())) {
+          if (!dataMap.has(id)) {
+            remoteGroup.remove(handle.group);
+            handle.dispose();
+            remoteAvatars.delete(id);
+          }
+        }
+        for (const [id, state] of dataMap.entries()) {
+          let handle = remoteAvatars.get(id);
+          if (!handle) {
+            handle = createRemoteAvatar(materials, state.config);
+            handle.snapPose(state.x, state.y, state.z, state.rotY);
+            remoteGroup.add(handle.group);
+            remoteAvatars.set(id, handle);
+          } else {
+            handle.applyConfigIfChanged(state.config);
+          }
+        }
+      };
+      syncRemoteAvatarsRef.current = syncRemoteAvatars;
+      syncRemoteAvatars();
+
       const st = stateRef.current;
       st.avatar = avatar;
       st.ring = ring;
@@ -177,26 +394,52 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
       avatar.group.position.set(st.x, startY, st.z);
       avatar.setRotationY(st.rotY);
 
-      scene.add(office.group, islands.group, avatar.group, ring.group);
+      scene.add(
+        office.group,
+        islands.group,
+        lobbyBarrier,
+        salesBarrier,
+        warehouseBarrier,
+        remoteGroup,
+        avatar.group,
+        ring.group,
+      );
 
       const animateHooks = [...office.animate, ...islands.animate];
 
-      // Camera controller (Isometric / 1st Person / Overview)
+      // Camera controller
       const camCtrl = new IsometricCameraController(width, height, isHostMode);
       controllerRef.current = camCtrl;
       camCtrl.snapTo(st.x, st.z, startY);
       callbacksRef.current.onCameraModeChange(camCtrl.getMode());
 
       let lastZoneId: ZoneId | null = null;
-      const syncZone = () => {
+      let lastNearbyStation: SopStationId | null = null;
+
+      const syncZoneAndProximity = (py: number) => {
         const z = getZoneAt(st.x, st.z);
         const nextId = z?.id ?? null;
         if (nextId !== lastZoneId) {
           lastZoneId = nextId;
           callbacksRef.current.onZoneChange(z);
         }
+
+        let closest: SopStationId | null = null;
+        let closestDist = Infinity;
+        for (const s of SOP_STATION_LIST) {
+          if (Math.abs(py - s.pos[1]) > 0.8) continue;
+          const d = Math.hypot(st.x - s.pos[0], st.z - s.pos[2]);
+          if (d <= s.radius && d < closestDist) {
+            closestDist = d;
+            closest = s.id;
+          }
+        }
+        if (closest !== lastNearbyStation) {
+          lastNearbyStation = closest;
+          callbacksRef.current.onNearbyStationChange(closest);
+        }
       };
-      syncZone();
+      syncZoneAndProximity(startY);
 
       // Input state
       const keys = new Set<string>();
@@ -235,6 +478,14 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
           return;
         }
         const code = e.code;
+        if (code === 'KeyE' && lastNearbyStation) {
+          if (isStationLockedByPhase(hostPhaseRef.current, lastNearbyStation)) {
+            fireLockedToast();
+          } else {
+            callbacksRef.current.onInteractStation(lastNearbyStation);
+          }
+          return;
+        }
         if (
           code === 'KeyW' ||
           code === 'KeyA' ||
@@ -246,8 +497,8 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
           code === 'ArrowRight'
         ) {
           keys.add(code);
-          // Cancel click-to-walk when keyboard takes control
           st.path = [];
+          st.pendingInteractStation = null;
           ring.hide();
           if (camCtrl.getMode() === 'overview' && !isHostMode) {
             camCtrl.setMode('isometric');
@@ -334,7 +585,9 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
           pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
           pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
           raycaster.setFromCamera(pointerNdc, camCtrl.camera);
+
           let hasHit = false;
+          let hitY = 0;
           if (
             raycaster.ray.intersectPlane(mezzPlane, hitPoint) &&
             hitPoint.x >= OPS_MEZZ_BOUNDS.minX &&
@@ -343,6 +596,7 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
             hitPoint.z <= OPS_MEZZ_BOUNDS.maxZ
           ) {
             hasHit = true;
+            hitY = MEZZANINE_HEIGHT;
           } else if (
             raycaster.ray.intersectPlane(stairPlane, hitPoint) &&
             hitPoint.x >= STAIR_BOUNDS.minX &&
@@ -351,11 +605,50 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
             hitPoint.z <= STAIR_BOUNDS.bottomZ
           ) {
             hasHit = true;
+            hitY = getFloorHeight(hitPoint.x, hitPoint.z);
           } else if (raycaster.ray.intersectPlane(groundPlane, hitPoint)) {
             hasHit = true;
+            hitY = 0;
           }
+
           if (hasHit) {
-            const path = findPath(st.x, st.z, hitPoint.x, hitPoint.z);
+            const phase = hostPhaseRef.current;
+
+            // Direct tap on or near an SOP station beacon
+            let tappedStation: SopStationId | null = null;
+            for (const s of SOP_STATION_LIST) {
+              if (Math.abs(hitY - s.pos[1]) > 0.9) continue;
+              if (Math.hypot(hitPoint.x - s.pos[0], hitPoint.z - s.pos[2]) <= 1.35) {
+                tappedStation = s.id;
+                break;
+              }
+            }
+
+            if (isPointLockedByPhase(phase, hitPoint.x, hitPoint.z)) {
+              fireLockedToast();
+              return;
+            }
+
+            if (tappedStation) {
+              if (isStationLockedByPhase(phase, tappedStation)) {
+                fireLockedToast();
+                return;
+              }
+              const sMeta = SOP_STATIONS[tappedStation];
+              const pyNow = getFloorHeight(st.x, st.z);
+              if (
+                Math.hypot(st.x - sMeta.pos[0], st.z - sMeta.pos[2]) <= sMeta.radius + 0.25 &&
+                Math.abs(pyNow - sMeta.pos[1]) < 0.8
+              ) {
+                callbacksRef.current.onInteractStation(tappedStation);
+                return;
+              }
+              st.pendingInteractStation = tappedStation;
+            } else {
+              st.pendingInteractStation = null;
+            }
+
+            const path = findPath(st.x, st.z, hitPoint.x, hitPoint.z, phase);
             if (path.length > 0) {
               st.path = path;
               const [gx, gz] = path[path.length - 1];
@@ -413,6 +706,8 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
         lastTime = now;
         totalElapsed += dt;
 
+        const phase = hostPhaseRef.current;
+
         // Gather keyboard + virtual joystick input
         let inRight = 0;
         let inUp = 0;
@@ -434,7 +729,10 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
             const [wx, wz] = camCtrl.getFirstPersonWorldDir(moveRight, moveUp);
             const mag = Math.min(1, Math.hypot(moveRight, moveUp));
             const step = FP_SPEED * mag * dt;
-            const [nx, nz] = moveWithSlide(st.x, st.z, wx * step, wz * step, 0.22);
+            const [nx, nz] = moveWithSlide(st.x, st.z, wx * step, wz * step, 0.22, phase);
+            if (isPointLockedByPhase(phase, st.x + wx * step, st.z + wz * step)) {
+              fireLockedToast();
+            }
             st.x = nx;
             st.z = nz;
             speedRatio = mag;
@@ -444,7 +742,10 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
           const [wx, wz] = IsometricCameraController.screenToWorldDir(moveRight, moveUp);
           const mag = Math.min(1, Math.hypot(moveRight, moveUp));
           const step = ISO_SPEED * mag * dt;
-          const [nx, nz] = moveWithSlide(st.x, st.z, wx * step, wz * step, 0.22);
+          const [nx, nz] = moveWithSlide(st.x, st.z, wx * step, wz * step, 0.22, phase);
+          if (isPointLockedByPhase(phase, st.x + wx * step, st.z + wz * step)) {
+            fireLockedToast();
+          }
           const movedDist = Math.hypot(nx - st.x, nz - st.z);
           st.x = nx;
           st.z = nz;
@@ -462,11 +763,18 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
             st.path.shift();
             if (st.path.length === 0) {
               ring.hide();
+              if (st.pendingInteractStation) {
+                const sid = st.pendingInteractStation;
+                st.pendingInteractStation = null;
+                if (!isStationLockedByPhase(phase, sid)) {
+                  callbacksRef.current.onInteractStation(sid);
+                }
+              }
             }
           } else {
             const nx = st.x + (dx / dist) * step;
             const nz = st.z + (dz / dist) * step;
-            const [sx, sz] = moveWithSlide(st.x, st.z, nx - st.x, nz - st.z, 0.16);
+            const [sx, sz] = moveWithSlide(st.x, st.z, nx - st.x, nz - st.z, 0.16, phase);
             st.x = sx;
             st.z = sz;
             st.rotY = lerpAngle(st.rotY, Math.atan2(dx, dz), 1 - Math.exp(-14 * dt));
@@ -478,13 +786,25 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
         avatar.group.position.set(st.x, py, st.z);
         avatar.setRotationY(st.rotY);
         avatar.updateWalkAnimation(speedRatio, totalElapsed);
+        avatar.updateEmotes(dt);
         ring.update(dt);
+
+        // Smoothly lerp remote players (zero player-to-player collision)
+        const remoteData = remotePlayersRef.current;
+        for (const [id, handle] of remoteAvatars.entries()) {
+          const rState = remoteData.get(id);
+          if (rState) {
+            handle.setTargetPose(rState.x, rState.y, rState.z, rState.rotY);
+          }
+          handle.update(dt, totalElapsed);
+        }
 
         for (const fn of animateHooks) {
           fn(totalElapsed, dt);
         }
 
-        syncZone();
+        syncZoneAndProximity(py);
+        callbacksRef.current.onLocalPositionChange(st.x, py, st.z, st.rotY);
         camCtrl.update(st.x, st.z, dt, py);
         renderer.render(scene, camCtrl.camera);
       };
@@ -502,10 +822,35 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
         canvas.removeEventListener('pointercancel', onPointerUp);
         canvas.removeEventListener('wheel', onWheel);
 
+        syncRemoteAvatarsRef.current = () => {};
+        for (const handle of remoteAvatars.values()) {
+          handle.dispose();
+        }
+        remoteAvatars.clear();
         avatar.dispose();
+        ring.dispose();
+
+        // Thorough unmount disposal of unique geometries & custom materials
+        const disposedGeos = new Set<THREE.BufferGeometry>();
+        const disposedMats = new Set<THREE.Material>();
         scene.traverse((obj) => {
           if (obj instanceof THREE.Mesh || obj instanceof THREE.InstancedMesh) {
-            obj.geometry?.dispose();
+            if (obj.geometry && !disposedGeos.has(obj.geometry)) {
+              disposedGeos.add(obj.geometry);
+              obj.geometry.dispose();
+            }
+            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+            for (const m of mats) {
+              if (m && !disposedMats.has(m)) {
+                disposedMats.add(m);
+                m.dispose();
+              }
+            }
+          } else if (obj instanceof THREE.Sprite) {
+            if (obj.material && !disposedMats.has(obj.material)) {
+              disposedMats.add(obj.material);
+              obj.material.dispose();
+            }
           }
         });
         materials.dispose();
@@ -515,7 +860,7 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
         }
         controllerRef.current = null;
       };
-    }, [isHostMode]);
+    }, [isHostMode, remotePlayersRef]);
 
     return <div ref={containerRef} className="world-canvas-container" />;
   },

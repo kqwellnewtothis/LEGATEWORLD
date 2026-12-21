@@ -1,11 +1,25 @@
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import type { AvatarConfig, CameraMode, ZoneDef, ZoneId } from '../world/types';
+import {
+  getStationActionLabel,
+  isZoneIdLockedByPhase,
+  type SopProgressState,
+} from '../state/sopState';
+import type {
+  AvatarConfig,
+  CameraMode,
+  EmoteSymbol,
+  HostPhase,
+  SopStationId,
+  ZoneDef,
+  ZoneId,
+} from '../world/types';
 import {
   getZoneById,
   QUICK_JUMP_EXTERIOR_IDS,
   QUICK_JUMP_INTERIOR_IDS,
 } from '../world/zones';
 import { OUTFIT_OPTIONS } from './AvatarModal';
+import { JobFolderHud } from './JobFolderHud';
 
 interface HudOverlayProps {
   currentZone: ZoneDef | null;
@@ -13,11 +27,21 @@ interface HudOverlayProps {
   isPanned: boolean;
   isHostMode: boolean;
   avatarConfig: AvatarConfig;
+  sopProgress: SopProgressState;
+  hostPhase: HostPhase;
+  nearbyStation: SopStationId | null;
+  onlineCount: number;
+  isMultiplayerLive: boolean;
+  toastMessage: string | null;
   onSetCameraMode: (mode: CameraMode) => void;
   onRecenter: () => void;
   onJumpToZone: (zoneId: ZoneId) => void;
   onOpenCustomize: () => void;
   onVirtualMove: (right: number, forward: number) => void;
+  onInteractStation: (stationId: SopStationId) => void;
+  onOpenReceipt: () => void;
+  onResetSop: () => void;
+  onSendEmote: (emoji: EmoteSymbol) => void;
 }
 
 const CAMERA_MODES: Array<{ id: CameraMode; label: string; elementId: string }> = [
@@ -26,17 +50,29 @@ const CAMERA_MODES: Array<{ id: CameraMode; label: string; elementId: string }> 
   { id: 'overview', label: 'Overview', elementId: 'btn-mode-overview' },
 ];
 
+const EMOTES: EmoteSymbol[] = ['👍', '😂', '🔥', '🎉'];
+
 export function HudOverlay({
   currentZone,
   cameraMode,
   isPanned,
   isHostMode,
   avatarConfig,
+  sopProgress,
+  hostPhase,
+  nearbyStation,
+  onlineCount,
+  isMultiplayerLive,
+  toastMessage,
   onSetCameraMode,
   onRecenter,
   onJumpToZone,
   onOpenCustomize,
   onVirtualMove,
+  onInteractStation,
+  onOpenReceipt,
+  onResetSop,
+  onSendEmote,
 }: HudOverlayProps) {
   const [zonesOpen, setZonesOpen] = useState(false);
   const [hintDismissed, setHintDismissed] = useState(false);
@@ -99,37 +135,58 @@ export function HudOverlay({
     <div className="hud-root" aria-live="polite">
       {/* Top Bar */}
       <header className="hud-topbar">
-        <div id="zone-badge" className="zone-badge">
-          <span
-            className="zone-accent-bar"
-            style={{ backgroundColor: currentZone?.badgeColor ?? '#FF5E00' }}
-          />
-          <div className="zone-badge-text">
-            <div className="zone-badge-meta">
-              <span className="zone-origin">LEGATE #09-32</span>
-              {!isOverview && currentZone?.sopTag && (
-                <span
-                  className="zone-sop-tag"
-                  style={{ backgroundColor: currentZone.badgeColor }}
-                >
-                  {currentZone.sopTag}
-                </span>
-              )}
-              {isHostMode && <span className="host-badge">HOST</span>}
+        <div className="hud-left-stack">
+          <div id="zone-badge" className="zone-badge">
+            <span
+              className="zone-accent-bar"
+              style={{ backgroundColor: currentZone?.badgeColor ?? '#FF5E00' }}
+            />
+            <div className="zone-badge-text">
+              <div className="zone-badge-meta">
+                <span className="zone-origin">LEGATE #09-32</span>
+                {isMultiplayerLive ? (
+                  <span id="online-status-badge" className="online-pill online-pill-live">
+                    <span className="online-dot" aria-hidden="true" />
+                    {onlineCount} Online
+                  </span>
+                ) : (
+                  <span id="online-status-badge" className="online-pill online-pill-solo">
+                    Solo Preview
+                  </span>
+                )}
+                {!isOverview && currentZone?.sopTag && (
+                  <span
+                    className="zone-sop-tag"
+                    style={{ backgroundColor: currentZone.badgeColor }}
+                  >
+                    {currentZone.sopTag}
+                  </span>
+                )}
+                {isHostMode && <span className="host-badge">HOST</span>}
+              </div>
+              <h1 className="zone-title">
+                {isOverview
+                  ? 'Full Diorama Overview'
+                  : currentZone?.label ?? 'T-Space @ Tampines'}
+              </h1>
+              <p className="zone-subtitle">
+                {isOverview
+                  ? '#09-32 Office + 4 Exterior SOP Islands'
+                  : isFirstPerson
+                    ? `1st Person • ${currentZone?.subtitle ?? 'Explore #09-32'}`
+                    : currentZone?.subtitle ?? 'Walk around the diorama'}
+              </p>
             </div>
-            <h1 className="zone-title">
-              {isOverview
-                ? 'Full Diorama Overview'
-                : currentZone?.label ?? 'T-Space @ Tampines'}
-            </h1>
-            <p className="zone-subtitle">
-              {isOverview
-                ? '#09-32 Office + 4 Exterior SOP Islands'
-                : isFirstPerson
-                  ? `1st Person • ${currentZone?.subtitle ?? 'Explore #09-32'}`
-                  : currentZone?.subtitle ?? 'Walk around the diorama'}
-            </p>
           </div>
+
+          {!isHostMode && (
+            <JobFolderHud
+              progress={sopProgress}
+              hostPhase={hostPhase}
+              onOpenReceipt={onOpenReceipt}
+              onResetSop={onResetSop}
+            />
+          )}
         </div>
 
         <nav className="hud-actions" aria-label="View controls">
@@ -196,19 +253,24 @@ export function HudOverlay({
               {QUICK_JUMP_EXTERIOR_IDS.map((id) => {
                 const z = getZoneById(id);
                 if (!z) return null;
+                const locked = !isHostMode && isZoneIdLockedByPhase(hostPhase, id);
                 return (
                   <button
                     key={id}
                     id={`jump-${id}`}
                     type="button"
-                    className={`zone-item ${currentZone?.id === id ? 'zone-item-active' : ''}`}
+                    className={`zone-item ${currentZone?.id === id ? 'zone-item-active' : ''} ${
+                      locked ? 'zone-item-locked' : ''
+                    }`}
                     onClick={() => handleSelectZone(id)}
                   >
                     <span
                       className="zone-item-swatch"
                       style={{ backgroundColor: z.badgeColor }}
                     />
-                    <span className="zone-item-name">{z.label}</span>
+                    <span className="zone-item-name">
+                      {locked ? `🔒 ${z.label}` : z.label}
+                    </span>
                     {z.sopTag && <span className="zone-item-tag">{z.sopTag}</span>}
                   </button>
                 );
@@ -244,6 +306,13 @@ export function HudOverlay({
         </aside>
       )}
 
+      {/* Status / Phase Locked Toast */}
+      {toastMessage && (
+        <div id="phase-toast" className="phase-toast" role="alert">
+          {toastMessage}
+        </div>
+      )}
+
       {/* Virtual Joystick for 1st Person Mode */}
       {isFirstPerson && (
         <div
@@ -267,31 +336,64 @@ export function HudOverlay({
         </div>
       )}
 
-      {/* Bottom Controls Hint */}
-      {!hintDismissed && (
-        <div id="controls-hint" className="controls-hint">
-          {isFirstPerson ? (
-            <span>
-              <strong>Drag</strong> anywhere to look around &nbsp;•&nbsp;{' '}
-              <strong>WASD / Arrows</strong> or <strong>Joystick</strong> to walk
-            </span>
-          ) : (
-            <span>
-              <strong>Tap / Click</strong> floor to walk &nbsp;•&nbsp;{' '}
-              <strong>WASD / Arrows</strong> &nbsp;•&nbsp; <strong>Drag</strong> to pan &nbsp;•&nbsp;{' '}
-              <strong>Scroll / Pinch</strong> to zoom
-            </span>
-          )}
+      {/* Bottom Area: Floating Interact CTA, Hint & Emote Reaction Bar */}
+      <div className="hud-bottom-dock">
+        {nearbyStation && (
           <button
+            id="btn-interact-station"
             type="button"
-            className="hint-dismiss"
-            aria-label="Dismiss controls hint"
-            onClick={() => setHintDismissed(true)}
+            className="interact-cta"
+            onClick={() => onInteractStation(nearbyStation)}
           >
-            ×
+            <span className="interact-pulse" aria-hidden="true" />
+            <span>{getStationActionLabel(nearbyStation, sopProgress)}</span>
+            <kbd className="interact-key">E</kbd>
           </button>
+        )}
+
+        <div className="hud-bottom-row">
+          <div className="hud-bottom-spacer" />
+
+          {!hintDismissed && (
+            <div id="controls-hint" className="controls-hint">
+              {isFirstPerson ? (
+                <span>
+                  <strong>Drag</strong> to look &nbsp;•&nbsp;{' '}
+                  <strong>WASD / Joystick</strong> to walk
+                </span>
+              ) : (
+                <span>
+                  <strong>Tap / Click</strong> floor or beacon &nbsp;•&nbsp;{' '}
+                  <strong>WASD</strong> &nbsp;•&nbsp; <strong>Drag</strong> to pan
+                </span>
+              )}
+              <button
+                type="button"
+                className="hint-dismiss"
+                aria-label="Dismiss controls hint"
+                onClick={() => setHintDismissed(true)}
+              >
+                ×
+              </button>
+            </div>
+          )}
+
+          {/* Compact 4-Button Emote Reaction Bar */}
+          <div className="emote-bar" role="group" aria-label="Reactions">
+            {EMOTES.map((emoji) => (
+              <button
+                key={emoji}
+                type="button"
+                className="emote-btn"
+                aria-label={`React ${emoji}`}
+                onClick={() => onSendEmote(emoji)}
+              >
+                {emoji}
+              </button>
+            ))}
+          </div>
         </div>
-      )}
+      </div>
     </div>
   );
 }
