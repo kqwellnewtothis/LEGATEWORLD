@@ -1,0 +1,16 @@
+# Dependencies & build output
+node_modules/
+dist/
+.vercel/
+
+# Secrets & environment variables
+.env
+.env.local
+.env.*.local
+
+# Private office photos & floorplans (keep local for Antigravity)
+reference/
+
+# OS & editor junk
+.DS_Store
+Thumbs.db

@@ -1,0 +1,735 @@
+import * as THREE from 'three';
+
+export class TextureRegistry {
+  private readonly textures: THREE.Texture[] = [];
+
+  register<T extends THREE.Texture>(tex: T): T {
+    this.textures.push(tex);
+    return tex;
+  }
+
+  dispose(): void {
+    for (const tex of this.textures) {
+      tex.dispose();
+    }
+    this.textures.length = 0;
+  }
+}
+
+function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+  return [canvas, ctx];
+}
+
+function finishTexture(
+  registry: TextureRegistry,
+  canvas: HTMLCanvasElement,
+  options?: { repeatX?: number; repeatY?: number; srgb?: boolean },
+): THREE.CanvasTexture {
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = options?.srgb === false ? THREE.NoColorSpace : THREE.SRGBColorSpace;
+  if (options?.repeatX || options?.repeatY) {
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(options.repeatX ?? 1, options.repeatY ?? 1);
+  }
+  tex.needsUpdate = true;
+  return registry.register(tex);
+}
+
+/** Deterministic pseudo-random helper so textures look crisp & repeatable */
+function seeded(seed: number): () => number {
+  let s = seed % 2147483647;
+  if (s <= 0) s += 2147483646;
+  return () => {
+    s = (s * 16807) % 2147483647;
+    return (s - 1) / 2147483646;
+  };
+}
+
+export function createVinylFloorTexture(
+  registry: TextureRegistry,
+  repeatX = 5,
+  repeatY = 6,
+): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(256, 256);
+  const rand = seeded(101);
+
+  ctx.fillStyle = '#B8BCC0';
+  ctx.fillRect(0, 0, 256, 256);
+
+  const plankCount = 8;
+  const plankH = 256 / plankCount;
+  for (let i = 0; i < plankCount; i++) {
+    const shade = 176 + Math.floor(rand() * 20) - 8;
+    ctx.fillStyle = `rgb(${shade}, ${shade + 2}, ${shade + 5})`;
+    ctx.fillRect(0, i * plankH, 256, plankH - 1);
+
+    // Subtle wood-grain streaks
+    ctx.strokeStyle = 'rgba(130, 136, 142, 0.22)';
+    ctx.lineWidth = 1;
+    for (let g = 0; g < 6; g++) {
+      const y = i * plankH + 3 + rand() * (plankH - 6);
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(256, y + (rand() - 0.5) * 3);
+      ctx.stroke();
+    }
+
+    // Staggered plank butt joint
+    const jointX = Math.floor(((i * 97 + 40) % 220) + 18);
+    ctx.fillStyle = 'rgba(110, 115, 120, 0.35)';
+    ctx.fillRect(jointX, i * plankH, 1.5, plankH);
+
+    // Horizontal seam
+    ctx.fillStyle = 'rgba(105, 110, 115, 0.3)';
+    ctx.fillRect(0, i * plankH + plankH - 1, 256, 1);
+  }
+
+  return finishTexture(registry, canvas, { repeatX, repeatY });
+}
+
+export function createDarkFloorTexture(
+  registry: TextureRegistry,
+  repeatX = 2.5,
+  repeatY = 2.5,
+): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(256, 256);
+  const rand = seeded(202);
+
+  ctx.fillStyle = '#7A7E82';
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Subtle matte stone mottling
+  for (let i = 0; i < 420; i++) {
+    const x = rand() * 256;
+    const y = rand() * 256;
+    const r = 4 + rand() * 14;
+    const v = 108 + Math.floor(rand() * 28);
+    ctx.fillStyle = `rgba(${v}, ${v + 2}, ${v + 4}, 0.14)`;
+    ctx.fillRect(x, y, r, r);
+  }
+
+  // Subtle tile grid
+  ctx.strokeStyle = 'rgba(72, 76, 80, 0.25)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(1, 1, 126, 126);
+  ctx.strokeRect(129, 1, 126, 126);
+  ctx.strokeRect(1, 129, 126, 126);
+  ctx.strokeRect(129, 129, 126, 126);
+
+  return finishTexture(registry, canvas, { repeatX, repeatY });
+}
+
+export function createConcreteWallTexture(
+  registry: TextureRegistry,
+  repeatX = 2,
+  repeatY = 1.5,
+): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(256, 256);
+  const rand = seeded(303);
+
+  ctx.fillStyle = '#8F918D';
+  ctx.fillRect(0, 0, 256, 256);
+
+  for (let i = 0; i < 550; i++) {
+    const x = rand() * 256;
+    const y = rand() * 256;
+    const w = 8 + rand() * 34;
+    const h = 6 + rand() * 22;
+    const v = 112 + Math.floor(rand() * 68);
+    ctx.fillStyle = `rgba(${v}, ${v - 1}, ${v - 5}, 0.18)`;
+    ctx.beginPath();
+    ctx.ellipse(x, y, w * 0.5, h * 0.5, rand() * Math.PI, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  return finishTexture(registry, canvas, { repeatX, repeatY });
+}
+
+export function createGrassTexture(
+  registry: TextureRegistry,
+  repeatX = 3,
+  repeatY = 1.6,
+): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(256, 256);
+  const rand = seeded(404);
+
+  ctx.fillStyle = '#3B7A28';
+  ctx.fillRect(0, 0, 256, 256);
+
+  const greens = ['#2C5E1C', '#346E22', '#448B2F', '#529C38', '#29571A', '#5EA840'];
+  for (let i = 0; i < 2400; i++) {
+    const x = rand() * 256;
+    const y = rand() * 256;
+    const r = 1.8 + rand() * 4.2;
+    ctx.fillStyle = greens[Math.floor(rand() * greens.length)];
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  return finishTexture(registry, canvas, { repeatX, repeatY });
+}
+
+export function createExitSignTexture(registry: TextureRegistry): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(256, 96);
+  ctx.fillStyle = '#00B248';
+  ctx.fillRect(0, 0, 256, 96);
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(5, 5, 246, 86);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '800 58px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('EXIT', 128, 51);
+  return finishTexture(registry, canvas);
+}
+
+export function createLegateGlassDecalTexture(registry: TextureRegistry): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(512, 128);
+  ctx.clearRect(0, 0, 512, 128);
+
+  // Subtle frosted horizontal privacy band
+  ctx.fillStyle = 'rgba(232, 238, 242, 0.72)';
+  ctx.fillRect(0, 12, 512, 104);
+
+  // Thin accent borders
+  ctx.fillStyle = 'rgba(180, 188, 196, 0.65)';
+  ctx.fillRect(0, 12, 512, 4);
+  ctx.fillRect(0, 112, 512, 4);
+
+  // Brand mark
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '800 44px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.fillStyle = '#4A4E52';
+  ctx.fillText('LE', 194, 52);
+  ctx.fillStyle = '#1F2327';
+  ctx.fillText('GATE', 284, 52);
+
+  ctx.font = 'italic 600 22px Georgia, serif';
+  ctx.fillStyle = '#52565A';
+  ctx.fillText('Built to last', 256, 88);
+
+  return finishTexture(registry, canvas);
+}
+
+export function createLegateOrangeDecalTexture(registry: TextureRegistry): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(512, 96);
+  ctx.fillStyle = '#E67E22';
+  ctx.fillRect(0, 0, 512, 96);
+
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+  ctx.fillRect(0, 0, 512, 14);
+  ctx.fillRect(0, 82, 512, 14);
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '800 28px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('LEGATE  •  INVISIBLE GRILLE  •  ULTRAZIP', 256, 50);
+
+  return finishTexture(registry, canvas);
+}
+
+export function createGentleReminderTexture(registry: TextureRegistry): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(256, 200);
+  // White rounded border background
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, 256, 200);
+
+  // Orange header block
+  ctx.fillStyle = '#EA6A25';
+  ctx.fillRect(8, 8, 240, 82);
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '800 28px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('GENTLE', 22, 42);
+  ctx.fillText('REMINDER', 22, 74);
+
+  // Smiley circle
+  ctx.fillStyle = '#F7C927';
+  ctx.beginPath();
+  ctx.arc(204, 49, 28, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#222222';
+  ctx.beginPath();
+  ctx.arc(195, 43, 3.2, 0, Math.PI * 2);
+  ctx.arc(213, 43, 3.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#222222';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(204, 49, 14, 0.2 * Math.PI, 0.8 * Math.PI);
+  ctx.stroke();
+
+  // Bullet text lines
+  ctx.fillStyle = '#26292C';
+  ctx.font = '700 13px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('• LABEL YOUR FOOD', 128, 118);
+  ctx.fillText('• KEEP THINGS CLEAN', 128, 144);
+  ctx.fillText('• MAX 1 WEEK IN FRIDGE', 128, 170);
+
+  // Magnet dots
+  ctx.fillStyle = '#FFD54F';
+  ctx.beginPath();
+  ctx.arc(18, 18, 8, 0, Math.PI * 2);
+  ctx.arc(238, 18, 8, 0, Math.PI * 2);
+  ctx.arc(18, 182, 8, 0, Math.PI * 2);
+  ctx.arc(238, 182, 8, 0, Math.PI * 2);
+  ctx.fill();
+
+  return finishTexture(registry, canvas);
+}
+
+export function createVacantSignTexture(registry: TextureRegistry): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(128, 224);
+  ctx.clearRect(0, 0, 128, 224);
+
+  // Green door hanger body
+  ctx.fillStyle = '#1B8A3E';
+  ctx.beginPath();
+  ctx.roundRect(14, 14, 100, 196, 18);
+  ctx.fill();
+
+  // Hook cutout at top
+  ctx.fillStyle = '#F4F4F2';
+  ctx.beginPath();
+  ctx.arc(64, 46, 20, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Text
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '800 22px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('VACANT', 64, 108);
+
+  // Minimalist toilet icon
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(44, 124, 14, 34);
+  ctx.beginPath();
+  ctx.moveTo(44, 158);
+  ctx.lineTo(86, 158);
+  ctx.lineTo(82, 180);
+  ctx.lineTo(48, 180);
+  ctx.closePath();
+  ctx.stroke();
+
+  return finishTexture(registry, canvas);
+}
+
+export function createLyrecoBoxTexture(registry: TextureRegistry): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(128, 96);
+  ctx.fillStyle = '#F5F7FA';
+  ctx.fillRect(0, 0, 128, 96);
+
+  // Blue Lyreco band
+  ctx.fillStyle = '#1A2E7A';
+  ctx.fillRect(0, 0, 128, 36);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '700 18px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('Lyreco', 64, 24);
+
+  // Bottom blue accent bar
+  ctx.fillStyle = '#1A2E7A';
+  ctx.fillRect(0, 74, 128, 22);
+  ctx.fillStyle = '#1A2E7A';
+  ctx.font = '800 20px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.fillText('PAPER', 64, 62);
+
+  return finishTexture(registry, canvas);
+}
+
+export function createShipPaintingTexture(registry: TextureRegistry): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(256, 160);
+  // Papyrus beige background
+  ctx.fillStyle = '#E5D3B3';
+  ctx.fillRect(0, 0, 256, 160);
+
+  // Horizontal reed grain
+  ctx.strokeStyle = 'rgba(155, 122, 80, 0.25)';
+  ctx.lineWidth = 2;
+  for (let y = 8; y < 160; y += 8) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(256, y);
+    ctx.stroke();
+  }
+
+  // Water strip
+  ctx.fillStyle = '#4B8BB5';
+  ctx.fillRect(14, 118, 228, 26);
+
+  // Galley hull
+  ctx.fillStyle = '#B84A39';
+  ctx.beginPath();
+  ctx.moveTo(26, 98);
+  ctx.quadraticCurveTo(128, 134, 232, 92);
+  ctx.lineTo(212, 118);
+  ctx.quadraticCurveTo(128, 140, 44, 118);
+  ctx.closePath();
+  ctx.fill();
+
+  // Mast & rigging
+  ctx.strokeStyle = '#5B3A29';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(128, 28);
+  ctx.lineTo(128, 108);
+  ctx.stroke();
+
+  // Wide white sail
+  ctx.fillStyle = '#FAF5EB';
+  ctx.strokeStyle = '#7A6248';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(64, 42);
+  ctx.lineTo(192, 42);
+  ctx.quadraticCurveTo(128, 96, 64, 42);
+  ctx.fill();
+  ctx.stroke();
+
+  // Inner dark frame border
+  ctx.strokeStyle = '#3B281E';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(4, 4, 248, 152);
+
+  return finishTexture(registry, canvas);
+}
+
+export function createPetraArtworkTexture(registry: TextureRegistry): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(192, 240);
+  // Canyon rock backdrop
+  ctx.fillStyle = '#6E3B2E';
+  ctx.fillRect(0, 0, 192, 240);
+
+  // Sandstone sunlit bands
+  ctx.fillStyle = '#9D533C';
+  ctx.fillRect(18, 16, 156, 208);
+
+  // Petra Treasury facade
+  ctx.fillStyle = '#D1825C';
+  ctx.fillRect(42, 48, 108, 168);
+
+  // Pediment triangle
+  ctx.fillStyle = '#E09772';
+  ctx.beginPath();
+  ctx.moveTo(36, 114);
+  ctx.lineTo(96, 86);
+  ctx.lineTo(156, 114);
+  ctx.closePath();
+  ctx.fill();
+
+  // Classical columns
+  ctx.fillStyle = '#7F3F2A';
+  for (let i = 0; i < 4; i++) {
+    ctx.fillRect(52 + i * 24, 118, 14, 96);
+  }
+  ctx.fillStyle = '#3B1C12';
+  ctx.fillRect(82, 168, 28, 46);
+
+  // Desert sand foreground
+  ctx.fillStyle = '#C9966B';
+  ctx.fillRect(0, 212, 192, 28);
+
+  return finishTexture(registry, canvas);
+}
+
+export function createCalligraphyTexture(registry: TextureRegistry): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(128, 288);
+  ctx.fillStyle = '#F2EFE6';
+  ctx.fillRect(0, 0, 128, 288);
+
+  // Scroll mount border
+  ctx.strokeStyle = '#6A5B47';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(8, 8, 112, 272);
+
+  // Artistic brush strokes representing vertical Chinese calligraphy
+  ctx.fillStyle = '#1E1D1B';
+  ctx.strokeStyle = '#1E1D1B';
+  ctx.lineCap = 'round';
+
+  // Large top character
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  ctx.moveTo(42, 54);
+  ctx.lineTo(86, 54);
+  ctx.moveTo(64, 38);
+  ctx.lineTo(64, 96);
+  ctx.moveTo(46, 74);
+  ctx.lineTo(82, 74);
+  ctx.stroke();
+
+  // Three smaller vertical lines of characters
+  ctx.lineWidth = 4;
+  const cols = [42, 64, 86];
+  for (const cx of cols) {
+    for (let y = 122; y < 246; y += 26) {
+      ctx.beginPath();
+      ctx.moveTo(cx - 7, y);
+      ctx.lineTo(cx + 7, y + 2);
+      ctx.moveTo(cx, y - 5);
+      ctx.lineTo(cx - 2, y + 11);
+      ctx.stroke();
+    }
+  }
+
+  // Red seal stamp
+  ctx.fillStyle = '#C62828';
+  ctx.fillRect(28, 240, 14, 14);
+
+  return finishTexture(registry, canvas);
+}
+
+export function createGiantSignTexture(registry: TextureRegistry): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(512, 160);
+  // Iconic Giant green background
+  ctx.fillStyle = '#2E7D32';
+  ctx.fillRect(0, 0, 512, 160);
+
+  // Yellow bottom accent band
+  ctx.fillStyle = '#FDD835';
+  ctx.fillRect(0, 128, 512, 32);
+
+  // Yellow emblem disc on left
+  ctx.fillStyle = '#FDD835';
+  ctx.beginPath();
+  ctx.arc(106, 68, 46, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#2E7D32';
+  ctx.font = '800 56px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('G', 106, 71);
+
+  // Giant wordmark
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '800 72px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('Giant', 168, 72);
+
+  ctx.fillStyle = '#1B5E20';
+  ctx.font = '800 18px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('HYPERMARKET  •  TAMPINES', 256, 146);
+
+  return finishTexture(registry, canvas);
+}
+
+export function createShowroomSignTexture(registry: TextureRegistry): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(512, 128);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, 512, 128);
+
+  ctx.fillStyle = '#E67E22';
+  ctx.fillRect(0, 0, 512, 16);
+  ctx.fillRect(0, 112, 512, 16);
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#1F2327';
+  ctx.font = '800 42px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.fillText('LEGATE SHOWROOM', 256, 54);
+  ctx.fillStyle = '#E67E22';
+  ctx.font = '700 22px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.fillText('SALES & FIELD COUNTER  •  STEP 1', 256, 90);
+
+  return finishTexture(registry, canvas);
+}
+
+export function createProductionSignTexture(registry: TextureRegistry): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(512, 112);
+  ctx.fillStyle = '#22262A';
+  ctx.fillRect(0, 0, 512, 112);
+  ctx.fillStyle = '#FDD835';
+  ctx.fillRect(0, 92, 512, 20);
+
+  ctx.fillStyle = '#FDD835';
+  ctx.font = '800 40px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('PRODUCTION BAY', 256, 48);
+
+  ctx.fillStyle = '#111418';
+  ctx.font = '800 13px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.fillText('WAREHOUSE  •  WO & FABRICATION  •  STEP 4', 256, 102);
+
+  return finishTexture(registry, canvas);
+}
+
+export function createHazardStripeTexture(
+  registry: TextureRegistry,
+  repeatX = 6,
+  repeatY = 1,
+): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(128, 128);
+  ctx.fillStyle = '#FDD835';
+  ctx.fillRect(0, 0, 128, 128);
+
+  ctx.fillStyle = '#22252A';
+  for (let i = -128; i < 256; i += 48) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i + 24, 0);
+    ctx.lineTo(i - 104, 128);
+    ctx.lineTo(i - 128, 128);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  return finishTexture(registry, canvas, { repeatX, repeatY });
+}
+
+export function createWhatsAppEdoTexture(registry: TextureRegistry): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(256, 448);
+
+  // Dark bezel screen area
+  ctx.fillStyle = '#0F1F18';
+  ctx.fillRect(0, 0, 256, 448);
+
+  // WhatsApp green header
+  ctx.fillStyle = '#25D366';
+  ctx.fillRect(0, 0, 256, 112);
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '800 28px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('WhatsApp', 128, 66);
+
+  // White chat bubble card
+  ctx.fillStyle = '#FFFFFF';
+  ctx.beginPath();
+  ctx.roundRect(24, 138, 208, 180, 22);
+  ctx.fill();
+
+  // Bubble badge
+  ctx.fillStyle = '#E8F5E9';
+  ctx.beginPath();
+  ctx.arc(128, 198, 36, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Checkmark icon
+  ctx.strokeStyle = '#1B8A3E';
+  ctx.lineWidth = 9;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(110, 198);
+  ctx.lineTo(124, 212);
+  ctx.lineTo(148, 184);
+  ctx.stroke();
+
+  // e-DO label
+  ctx.fillStyle = '#15201A';
+  ctx.font = '800 44px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.fillText('e-DO', 128, 274);
+
+  ctx.fillStyle = '#53645B';
+  ctx.font = '700 18px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.fillText('Sign to Acknowledge', 128, 302);
+
+  // Bottom action button pill
+  ctx.fillStyle = '#25D366';
+  ctx.beginPath();
+  ctx.roundRect(38, 348, 180, 56, 28);
+  ctx.fill();
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '800 22px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.fillText('SEND 3× CHASE', 128, 383);
+
+  return finishTexture(registry, canvas);
+}
+
+export function createGiantTileFloorTexture(
+  registry: TextureRegistry,
+  repeatX = 4,
+  repeatY = 3.5,
+): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(256, 256);
+  ctx.fillStyle = '#EAEDE8';
+  ctx.fillRect(0, 0, 256, 256);
+
+  ctx.fillStyle = '#F3F5F1';
+  ctx.fillRect(0, 0, 128, 128);
+  ctx.fillRect(128, 128, 128, 128);
+
+  ctx.strokeStyle = 'rgba(130, 140, 132, 0.25)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(0, 0, 128, 128);
+  ctx.strokeRect(128, 0, 128, 128);
+  ctx.strokeRect(0, 128, 128, 128);
+  ctx.strokeRect(128, 128, 128, 128);
+
+  return finishTexture(registry, canvas, { repeatX, repeatY });
+}
+
+export function createSignpostTexture(registry: TextureRegistry): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(256, 64);
+  ctx.fillStyle = '#1E293B';
+  ctx.fillRect(0, 0, 256, 64);
+  ctx.fillStyle = '#FDD835';
+  ctx.fillRect(0, 0, 16, 64);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '800 24px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('← ISLANDS', 136, 33);
+  return finishTexture(registry, canvas);
+}
+
+export function createLabelSpriteTexture(
+  registry: TextureRegistry,
+  title: string,
+  subtitle?: string,
+  accentColor = '#FB8C00',
+): { texture: THREE.CanvasTexture; aspect: number } {
+  const w = 512;
+  const h = subtitle ? 116 : 84;
+  const [canvas, ctx] = makeCanvas(w, h);
+
+  ctx.clearRect(0, 0, w, h);
+
+  // Drop shadow pill
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.16)';
+  ctx.beginPath();
+  ctx.roundRect(12, 12, w - 24, h - 18, 28);
+  ctx.fill();
+
+  // Crisp white pill background
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+  ctx.beginPath();
+  ctx.roundRect(10, 6, w - 24, h - 18, 26);
+  ctx.fill();
+
+  // Accent dot/bar on left
+  ctx.fillStyle = accentColor;
+  ctx.beginPath();
+  ctx.roundRect(24, 22, 12, h - 50, 6);
+  ctx.fill();
+
+  // Main title
+  ctx.fillStyle = '#18212B';
+  ctx.font = '800 34px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(title, 52, subtitle ? 41 : h * 0.5 - 2);
+
+  if (subtitle) {
+    ctx.fillStyle = '#53606E';
+    ctx.font = '700 22px "Plus Jakarta Sans", Arial, sans-serif';
+    ctx.fillText(subtitle, 52, 76);
+  }
+
+  const texture = finishTexture(registry, canvas);
+  return { texture, aspect: w / h };
+}

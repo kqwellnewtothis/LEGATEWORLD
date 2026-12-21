@@ -1,0 +1,46 @@
+export type ZoneId =
+  | 'entrance'
+  | 'product_it'
+  | 'central_marketing'
+  | 'operations'
+  | 'accounts_hr'
+  | 'lady_boss'
+  | 'boss'
+  | 'tea_room'
+  | 'pantry_toilet'
+  | 'walkway'
+  | 'giant'
+  | 'sales_counter'
+  | 'warehouse'
+  | 'reno_jobsite';
+
+export interface BoxBounds {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+export interface ZoneDef {
+  id: ZoneId;
+  label: string;
+  subtitle: string;
+  badgeColor: string;
+  focusPos: [number, number];
+  bounds: BoxBounds;
+  isExterior?: boolean;
+  sopTag?: string;
+}
+
+export type WalkRect = BoxBounds;
+export type ObstacleBox = BoxBounds;
+
+export type AnimatedHook = (elapsed: number, dt: number) => void;
+
+export interface FloatingLabelDef {
+  text: string;
+  subtext?: string;
+  color: string;
+  position: [number, number, number];
+  scale?: number;
+}
