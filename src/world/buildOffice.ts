@@ -95,8 +95,8 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   // Pantry & Toilet tile floor
   addFloorOverlay(0.0, 3.05, -15.0, -10.55, materials.pantryTileFloor);
 
-  // Subtle floor zone trim near bottom of black metal staircase
-  addBox(group, 1.5, 0.015, 0.14, materials.orangeAccent, 3.89, 0.012, -7.75);
+  // Subtle floor zone trim near bottom of slim black metal staircase
+  addBox(group, 1.05, 0.015, 0.14, materials.orangeAccent, 3.605, 0.012, -7.85);
 
   // ------------------------------------------------------------------
   // EXTERIOR CUTAWAY & FULL-HEIGHT PERIMETER WALLS (H = 2.6 or 0.6)
@@ -119,8 +119,8 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
 
   // Solid architectural podium base supporting elevated Operations mezzanine (world y: 0..1.90)
   addBox(group, 8.45, MEZZANINE_HEIGHT - 0.1, 4.25, materials.slateSide, 7.275, (MEZZANINE_HEIGHT - 0.1) * 0.5, -12.875);
-  // Recessed white fascia wall under the stair landing (X: 3.05..4.70, Z: -10.75) so no hollow gap shows
-  addWallSegment(group, 3.05, -10.75, 4.7, -10.75, MEZZANINE_HEIGHT, T, materials.wallWhite);
+  // Recessed white fascia wall under the slim stair landing (X: 3.05..4.20, Z: -10.75) so no hollow gap shows
+  addWallSegment(group, 3.05, -10.75, 4.2, -10.75, MEZZANINE_HEIGHT, T, materials.wallWhite);
 
   // North wall of Pantry & Toilet (Z = -15.0, X: 0..3.05) with tall Pantry window
   addWallSegment(group, 0, -15.0, 2.05, -15.0, WALL_H, T, materials.wallWhite);
@@ -228,57 +228,57 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   // ------------------------------------------------------------------
   // 3. CENTRAL OPEN FLOOR — MARKETING & DRAFTER (X: 0..7.37, Z: -3.72..-10.75)
   // ------------------------------------------------------------------
-  // Marketing 3-desk single row along West grass wall
-  addDeskSurface(group, materials, 0.88, -5.5, 0.92, 2.7, materials.lightWood);
-  // Privacy divider screens (white, black, lime-green accents matching Photo 2!)
-  addBox(group, 0.04, 0.42, 0.86, materials.whiteFurniture, 0.45, 0.95, -4.6);
-  addBox(group, 0.04, 0.42, 0.86, materials.blackMetal, 0.45, 0.95, -5.5);
-  addBox(group, 0.04, 0.42, 0.86, materials.limeStool, 0.45, 0.95, -6.4);
-  for (const dz of [-4.6, -5.5, -6.4]) {
-    addMonitor(group, materials, 0.72, 0.74, dz, Math.PI * 0.5);
-    addOfficeChair(group, materials, 1.56, dz, -Math.PI * 0.5, materials.blackMetal);
+  // Marketing 3-desk single row — shifted East away from grass wall (0.85m W x 2.55m D)
+  addDeskSurface(group, materials, 1.55, -5.65, 0.85, 2.55, materials.lightWood);
+  // Privacy divider screens along West edge (white, black, lime-green accents matching Photo 2!)
+  addBox(group, 0.04, 0.42, 0.81, materials.whiteFurniture, 1.15, 0.95, -4.82);
+  addBox(group, 0.04, 0.42, 0.81, materials.blackMetal, 1.15, 0.95, -5.65);
+  addBox(group, 0.04, 0.42, 0.81, materials.limeStool, 1.15, 0.95, -6.48);
+  for (const dz of [-4.82, -5.65, -6.48]) {
+    addMonitor(group, materials, 1.4, 0.74, dz, Math.PI * 0.5);
+    addOfficeChair(group, materials, 2.22, dz, -Math.PI * 0.5, materials.blackMetal);
   }
 
-  // Marketing/Drafter 6-seater double desk cluster — rotated 90° North-South (1.50m W x 2.60m D)
-  addDeskSurface(group, materials, 5.7, -6.4, 1.5, 2.6, materials.lightWood);
-  addBox(group, 0.04, 0.34, 2.5, materials.giantYellow, 5.7, 0.91, -6.4);
+  // Marketing/Drafter 6-seater double desk cluster — moved North across from Boss's room (1.45m W x 2.55m D)
+  addDeskSurface(group, materials, 5.55, -8.35, 1.45, 2.55, materials.lightWood);
+  addBox(group, 0.04, 0.34, 2.45, materials.giantYellow, 5.55, 0.91, -8.35);
   for (let i = 0; i < 3; i++) {
-    const dz = -5.55 - i * 0.85;
+    const dz = -7.55 - i * 0.8;
     // West side: chair faces East (+PI/2), monitor screen faces West (-PI/2) toward chair
-    addMonitor(group, materials, 5.32, 0.74, dz, -Math.PI / 2);
-    addOfficeChair(group, materials, 4.62, dz, Math.PI / 2, materials.blackMetal);
+    addMonitor(group, materials, 5.18, 0.74, dz, -Math.PI / 2);
+    addOfficeChair(group, materials, 4.58, dz, Math.PI / 2, materials.blackMetal);
     // East side: chair faces West (-PI/2), monitor screen faces East (+PI/2) toward chair
-    addMonitor(group, materials, 6.08, 0.74, dz, Math.PI / 2);
-    addOfficeChair(group, materials, 6.78, dz, -Math.PI / 2, materials.blackMetal);
+    addMonitor(group, materials, 5.92, 0.74, dz, Math.PI / 2);
+    addOfficeChair(group, materials, 6.52, dz, -Math.PI / 2, materials.blackMetal);
   }
-  // Cardboard boxes on South end of Drafter cluster (Photo 2!)
-  addBox(group, 0.44, 0.42, 0.54, materials.cardboard, 6.08, 0.95, -5.42);
-  addBox(group, 0.36, 0.34, 0.38, materials.cardboard, 5.45, 0.91, -5.32);
+  // Cardboard boxes tucked neatly on South end of Drafter cluster (no overhang)
+  addBox(group, 0.4, 0.38, 0.42, materials.cardboard, 5.82, 0.93, -7.32);
+  addBox(group, 0.34, 0.3, 0.34, materials.cardboard, 5.26, 0.89, -7.3);
 
-  // Low dark wood credenza + Lyreco box relocated neatly under the CNY wall
-  addBox(group, 1.32, 0.62, 0.58, materials.mediumWood, 5.95, 0.31, -10.3);
-  addBox(group, 1.34, 0.04, 0.6, materials.darkDesk, 5.95, 0.64, -10.3);
-  addBox(group, 0.38, 0.24, 0.28, lyrecoMat, 5.72, 0.76, -10.28);
-  addOrangeCart(group, materials, 4.25, -4.85, 0.2);
+  // Low dark wood credenza + Lyreco box neatly along Lady Boss frosted glass wall (clear of doors & desks)
+  addBox(group, 0.54, 0.62, 1.3, materials.mediumWood, 7.52, 0.31, -6.65);
+  addBox(group, 0.58, 0.04, 1.34, materials.darkDesk, 7.52, 0.64, -6.65);
+  addBox(group, 0.28, 0.24, 0.38, lyrecoMat, 7.52, 0.76, -6.42);
+  addOrangeCart(group, materials, 5.4, -5.95, 0.2);
 
-  // Stacked Lime-Green Plastic Stools Easter Egg (Photo 2!)
+  // Stacked Lime-Green Plastic Stools Easter Egg (clear of slim stair approach)
   for (let s = 0; s < 5; s++) {
-    addPlasticStool(group, 3.85, s * 0.09, -5.85, materials.limeStool);
+    addPlasticStool(group, 4.62, s * 0.09, -5.85, materials.limeStool);
   }
-  addPlasticStool(group, 3.4, 0, -5.7, materials.greyStool);
-  addPlasticStool(group, 3.15, 0, -5.45, materials.pinkStool);
+  addPlasticStool(group, 4.22, 0, -5.72, materials.greyStool);
+  addPlasticStool(group, 4.0, 0, -5.48, materials.pinkStool);
 
-  // Potted green plant beside frosted glass front of Boss/Lady Boss
-  addPottedPlant(group, materials, 7.08, -7.32, 1.15);
+  // Potted green plant beside frosted glass pillar of Boss/Lady Boss
+  addPottedPlant(group, materials, 7.1, -7.5, 1.05);
 
-  // North partition wall behind Central Floor (Z = -10.75, X: 4.70..7.37) with 3 Red CNY Knots!
+  // North partition wall behind Central Floor (Z = -10.75, X: 4.20..7.37) with 3 Red CNY Knots!
   // Also forms the 0.60m cutaway South parapet for the elevated Operations mezzanine (y = 2.0..2.6)!
-  addWallSegment(group, 4.7, -10.75, 7.37, -10.75, WALL_H, T, materials.wallWhite);
-  addWallSegment(group, 4.7, -10.75, 11.5, -10.75, 0.05, T + 0.04, materials.slatePlinth, WALL_H);
+  addWallSegment(group, 4.2, -10.75, 7.37, -10.75, WALL_H, T, materials.wallWhite);
+  addWallSegment(group, 4.2, -10.75, 11.5, -10.75, 0.05, T + 0.04, materials.slatePlinth, WALL_H);
   const knotOffsets: Array<[number, number]> = [
-    [5.35, 1.72],
-    [6.02, 2.02], // middle one higher (Photo 2!)
-    [6.69, 1.72],
+    [5.15, 1.72],
+    [5.8, 2.02], // middle one higher (Photo 2!)
+    [6.45, 1.72],
   ];
   for (const [kx, ky] of knotOffsets) {
     const knot = new THREE.Group();
@@ -296,31 +296,31 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   }
 
   // ------------------------------------------------------------------
-  // 3B. BLACK METAL STAIRCASE (X: 3.14..4.64, Z: -7.75 -> -10.75, y: 0 -> 2.0)
+  // 3B. SLIM BLACK METAL STAIRCASE (1.05m wide, X: 3.08..4.13, Z: -7.85 -> -10.75, y: 0 -> 2.0)
   // ------------------------------------------------------------------
-  const stairCenterX = (STAIR_BOUNDS.minX + STAIR_BOUNDS.maxX) * 0.5; // 3.89
-  const stairRun = STAIR_BOUNDS.bottomZ - STAIR_BOUNDS.topZ; // 3.00
+  const stairCenterX = (STAIR_BOUNDS.minX + STAIR_BOUNDS.maxX) * 0.5; // 3.605
+  const stairRun = STAIR_BOUNDS.bottomZ - STAIR_BOUNDS.topZ; // 2.90
   const stairLen = Math.hypot(stairRun, MEZZANINE_HEIGHT);
   const stairSlopeAngle = Math.atan2(MEZZANINE_HEIGHT, stairRun); // +X rotation tilts -Z UP to +Y
-  const stairMidZ = (STAIR_BOUNDS.bottomZ + STAIR_BOUNDS.topZ) * 0.5; // -9.25
+  const stairMidZ = (STAIR_BOUNDS.bottomZ + STAIR_BOUNDS.topZ) * 0.5; // -9.30
   const stairMidY = MEZZANINE_HEIGHT * 0.5; // 1.0
 
-  // 10 crisp black metal steps with subtle slate anti-slip tread caps
+  // 10 crisp slim black metal steps with subtle slate anti-slip tread caps
   const stepCount = 10;
   const stepRise = MEZZANINE_HEIGHT / stepCount;
   const stepRun = stairRun / stepCount;
   for (let i = 0; i < stepCount; i++) {
     const stepTopY = (i + 1) * stepRise;
     const stepZ = STAIR_BOUNDS.bottomZ - (i + 0.5) * stepRun;
-    addBox(group, 1.36, 0.055, stepRun - 0.01, materials.blackMetal, stairCenterX, stepTopY - 0.0275, stepZ);
-    addBox(group, 1.26, 0.012, stepRun * 0.68, materials.slateSide, stairCenterX, stepTopY + 0.002, stepZ);
+    addBox(group, 0.94, 0.055, stepRun - 0.01, materials.blackMetal, stairCenterX, stepTopY - 0.0275, stepZ);
+    addBox(group, 0.86, 0.012, stepRun * 0.68, materials.slateSide, stairCenterX, stepTopY + 0.002, stepZ);
   }
 
   // 2 angled black metal side stringers + 2 angled handrails + balusters
   const railHeight = 0.88;
-  for (const sx of [STAIR_BOUNDS.minX + 0.04, STAIR_BOUNDS.maxX - 0.04]) {
+  for (const sx of [STAIR_BOUNDS.minX + 0.035, STAIR_BOUNDS.maxX - 0.035]) {
     const stringer = new THREE.Mesh(
-      new THREE.BoxGeometry(0.06, 0.18, stairLen),
+      new THREE.BoxGeometry(0.055, 0.17, stairLen),
       materials.blackMetal,
     );
     stringer.position.set(sx, stairMidY - 0.06, stairMidZ);
@@ -328,7 +328,7 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
     group.add(stringer);
 
     const rail = new THREE.Mesh(
-      new THREE.BoxGeometry(0.055, 0.055, stairLen + 0.08),
+      new THREE.BoxGeometry(0.05, 0.05, stairLen + 0.08),
       materials.blackMetal,
     );
     rail.position.set(sx, stairMidY + railHeight, stairMidZ);
@@ -340,18 +340,18 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
       const t = b / 3;
       const bz = STAIR_BOUNDS.bottomZ - t * stairRun;
       const by = t * MEZZANINE_HEIGHT;
-      addBox(group, 0.045, railHeight, 0.045, materials.blackMetal, sx, by + railHeight * 0.5, bz);
+      addBox(group, 0.04, railHeight, 0.04, materials.blackMetal, sx, by + railHeight * 0.5, bz);
     }
 
     // Vertical structural support legs down to ground y = 0
     for (const lz of [-9.6, -10.65]) {
       const t = (STAIR_BOUNDS.bottomZ - lz) / stairRun;
       const supportH = t * MEZZANINE_HEIGHT;
-      addBox(group, 0.075, supportH, 0.075, materials.blackMetal, sx, supportH * 0.5, lz);
+      addBox(group, 0.065, supportH, 0.065, materials.blackMetal, sx, supportH * 0.5, lz);
     }
   }
   // Short top landing handrail post linking East rail cleanly into Operations South parapet
-  addBox(group, 0.14, 0.92, 0.08, materials.blackMetal, 4.65, MEZZANINE_HEIGHT + 0.46, -10.75);
+  addBox(group, 0.12, 0.92, 0.08, materials.blackMetal, 4.16, MEZZANINE_HEIGHT + 0.46, -10.75);
 
   // ------------------------------------------------------------------
   // 4. OPERATIONS TEAM MEZZANINE (X: 3.05..11.50, Z: -10.75..-15.00, y = 2.0m) [SOP STEP 2]
@@ -408,13 +408,13 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
     addBox(opsMezz, 0.08, 0.45, 0.08, materials.chrome, ux + 0.3, 0.3, -15.4);
   }
 
-  // 3 Wooden Cabinets shifted North along left wall so stair landing stays wide open
-  for (let c = 0; c < 3; c++) {
-    const cz = -12.0 - c * 1.24;
-    addBox(opsMezz, 0.4, 1.22, 1.17, materials.mediumWood, 3.32, 0.61, cz);
-    addBox(opsMezz, 0.42, 0.04, 1.19, materials.darkDesk, 3.32, 1.23, cz);
-    addBox(opsMezz, 0.03, 0.18, 0.03, materials.blackMetal, 3.53, 0.85, cz - 0.1);
-    addBox(opsMezz, 0.03, 0.18, 0.03, materials.blackMetal, 3.53, 0.85, cz + 0.1);
+  // 3 Wooden Cabinets (slimmer 0.38m deep & shifted North for generous slim-stair landing)
+  const cabZs = [-12.15, -13.38, -14.55];
+  for (const cz of cabZs) {
+    addBox(opsMezz, 0.38, 1.22, 1.12, materials.mediumWood, 3.3, 0.61, cz);
+    addBox(opsMezz, 0.4, 0.04, 1.14, materials.darkDesk, 3.3, 1.23, cz);
+    addBox(opsMezz, 0.03, 0.18, 0.03, materials.blackMetal, 3.5, 0.85, cz - 0.1);
+    addBox(opsMezz, 0.03, 0.18, 0.03, materials.blackMetal, 3.5, 0.85, cz + 0.1);
   }
 
   // Central 10-seater desk block (A1-A5 top row, A6-A10 bottom row: 6.00m x 1.50m)

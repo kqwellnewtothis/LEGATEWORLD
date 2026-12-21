@@ -1,36 +1,98 @@
-import { useState } from 'react';
-import type { ZoneDef, ZoneId } from '../world/types';
+import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import type { AvatarConfig, CameraMode, ZoneDef, ZoneId } from '../world/types';
 import {
   getZoneById,
   QUICK_JUMP_EXTERIOR_IDS,
   QUICK_JUMP_INTERIOR_IDS,
 } from '../world/zones';
+import { OUTFIT_OPTIONS } from './AvatarModal';
 
 interface HudOverlayProps {
   currentZone: ZoneDef | null;
-  isOverview: boolean;
+  cameraMode: CameraMode;
   isPanned: boolean;
   isHostMode: boolean;
-  onToggleOverview: () => void;
+  avatarConfig: AvatarConfig;
+  onSetCameraMode: (mode: CameraMode) => void;
   onRecenter: () => void;
   onJumpToZone: (zoneId: ZoneId) => void;
+  onOpenCustomize: () => void;
+  onVirtualMove: (right: number, forward: number) => void;
 }
+
+const CAMERA_MODES: Array<{ id: CameraMode; label: string; elementId: string }> = [
+  { id: 'isometric', label: 'Isometric', elementId: 'btn-mode-isometric' },
+  { id: 'first_person', label: '1st Person', elementId: 'btn-mode-first-person' },
+  { id: 'overview', label: 'Overview', elementId: 'btn-mode-overview' },
+];
 
 export function HudOverlay({
   currentZone,
-  isOverview,
+  cameraMode,
   isPanned,
   isHostMode,
-  onToggleOverview,
+  avatarConfig,
+  onSetCameraMode,
   onRecenter,
   onJumpToZone,
+  onOpenCustomize,
+  onVirtualMove,
 }: HudOverlayProps) {
   const [zonesOpen, setZonesOpen] = useState(false);
   const [hintDismissed, setHintDismissed] = useState(false);
+  const [knobOffset, setKnobOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const joyOriginRef = useRef<{ x: number; y: number; pointerId: number } | null>(null);
+
+  const isOverview = cameraMode === 'overview';
+  const isFirstPerson = cameraMode === 'first_person';
+  const outfitSwatch =
+    OUTFIT_OPTIONS.find((o) => o.id === avatarConfig.outfit)?.swatch ?? '#FF5E00';
 
   const handleSelectZone = (id: ZoneId) => {
     onJumpToZone(id);
     setZonesOpen(false);
+  };
+
+  const MAX_JOY_RADIUS = 32;
+
+  const updateJoystick = (clientX: number, clientY: number) => {
+    const origin = joyOriginRef.current;
+    if (!origin) return;
+    let dx = clientX - origin.x;
+    let dy = clientY - origin.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > MAX_JOY_RADIUS) {
+      dx = (dx / dist) * MAX_JOY_RADIUS;
+      dy = (dy / dist) * MAX_JOY_RADIUS;
+    }
+    setKnobOffset({ x: dx, y: dy });
+    onVirtualMove(dx / MAX_JOY_RADIUS, -dy / MAX_JOY_RADIUS);
+  };
+
+  const onJoyDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const rect = e.currentTarget.getBoundingClientRect();
+    joyOriginRef.current = {
+      x: rect.left + rect.width * 0.5,
+      y: rect.top + rect.height * 0.5,
+      pointerId: e.pointerId,
+    };
+    updateJoystick(e.clientX, e.clientY);
+  };
+
+  const onJoyMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (joyOriginRef.current?.pointerId !== e.pointerId) return;
+    e.stopPropagation();
+    updateJoystick(e.clientX, e.clientY);
+  };
+
+  const onJoyUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (joyOriginRef.current?.pointerId !== e.pointerId) return;
+    e.stopPropagation();
+    joyOriginRef.current = null;
+    setKnobOffset({ x: 0, y: 0 });
+    onVirtualMove(0, 0);
   };
 
   return (
@@ -40,7 +102,7 @@ export function HudOverlay({
         <div id="zone-badge" className="zone-badge">
           <span
             className="zone-accent-bar"
-            style={{ backgroundColor: currentZone?.badgeColor ?? '#FB8C00' }}
+            style={{ backgroundColor: currentZone?.badgeColor ?? '#FF5E00' }}
           />
           <div className="zone-badge-text">
             <div className="zone-badge-meta">
@@ -63,13 +125,15 @@ export function HudOverlay({
             <p className="zone-subtitle">
               {isOverview
                 ? '#09-32 Office + 4 Exterior SOP Islands'
-                : currentZone?.subtitle ?? 'Walk around the diorama'}
+                : isFirstPerson
+                  ? `1st Person • ${currentZone?.subtitle ?? 'Explore #09-32'}`
+                  : currentZone?.subtitle ?? 'Walk around the diorama'}
             </p>
           </div>
         </div>
 
         <nav className="hud-actions" aria-label="View controls">
-          {isPanned && (
+          {isPanned && !isFirstPerson && (
             <button
               id="btn-recenter"
               type="button"
@@ -79,14 +143,37 @@ export function HudOverlay({
               Recenter
             </button>
           )}
+
+          {/* 3-Way Camera Mode Segmented Control */}
+          <div className="camera-segmented" role="group" aria-label="Camera mode">
+            {CAMERA_MODES.map((m) => (
+              <button
+                key={m.id}
+                id={m.elementId}
+                type="button"
+                aria-pressed={cameraMode === m.id}
+                className={`seg-btn ${cameraMode === m.id ? 'seg-btn-active' : ''}`}
+                onClick={() => onSetCameraMode(m.id)}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+
           <button
-            id="btn-overview"
+            id="btn-customize"
             type="button"
-            className={`hud-btn ${isOverview ? 'hud-btn-active' : ''}`}
-            onClick={onToggleOverview}
+            className="hud-btn hud-btn-customize"
+            onClick={onOpenCustomize}
           >
-            {isOverview ? 'Follow Player' : 'Overview'}
+            <span
+              className="btn-outfit-dot"
+              style={{ backgroundColor: outfitSwatch }}
+              aria-hidden="true"
+            />
+            Customize
           </button>
+
           <button
             id="btn-zones"
             type="button"
@@ -157,13 +244,44 @@ export function HudOverlay({
         </aside>
       )}
 
+      {/* Virtual Joystick for 1st Person Mode */}
+      {isFirstPerson && (
+        <div
+          id="fp-joystick"
+          className="fp-joystick"
+          role="application"
+          aria-label="Movement joystick"
+          onPointerDown={onJoyDown}
+          onPointerMove={onJoyMove}
+          onPointerUp={onJoyUp}
+          onPointerCancel={onJoyUp}
+        >
+          <span className="joy-arrow joy-up" aria-hidden="true">▲</span>
+          <span className="joy-arrow joy-down" aria-hidden="true">▼</span>
+          <span className="joy-arrow joy-left" aria-hidden="true">◄</span>
+          <span className="joy-arrow joy-right" aria-hidden="true">►</span>
+          <div
+            className="fp-joystick-knob"
+            style={{ transform: `translate(${knobOffset.x}px, ${knobOffset.y}px)` }}
+          />
+        </div>
+      )}
+
       {/* Bottom Controls Hint */}
       {!hintDismissed && (
         <div id="controls-hint" className="controls-hint">
-          <span>
-            <strong>Tap / Click</strong> floor to walk &nbsp;•&nbsp; <strong>WASD / Arrows</strong> &nbsp;•&nbsp;{' '}
-            <strong>Drag</strong> to pan &nbsp;•&nbsp; <strong>Scroll / Pinch</strong> to zoom
-          </span>
+          {isFirstPerson ? (
+            <span>
+              <strong>Drag</strong> anywhere to look around &nbsp;•&nbsp;{' '}
+              <strong>WASD / Arrows</strong> or <strong>Joystick</strong> to walk
+            </span>
+          ) : (
+            <span>
+              <strong>Tap / Click</strong> floor to walk &nbsp;•&nbsp;{' '}
+              <strong>WASD / Arrows</strong> &nbsp;•&nbsp; <strong>Drag</strong> to pan &nbsp;•&nbsp;{' '}
+              <strong>Scroll / Pinch</strong> to zoom
+            </span>
+          )}
           <button
             type="button"
             className="hint-dismiss"

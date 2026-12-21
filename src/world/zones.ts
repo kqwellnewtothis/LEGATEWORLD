@@ -24,7 +24,7 @@ export const ZONES: ZoneDef[] = [
     label: 'Marketing & Drafter',
     subtitle: '#09-32 Central Open Floor',
     badgeColor: '#FB8C00',
-    focusPos: [2.75, -6.1],
+    focusPos: [3.1, -6.5],
     bounds: { minX: 0.0, maxX: 7.37, minZ: -10.75, maxZ: -3.72 },
   },
   {
@@ -33,7 +33,7 @@ export const ZONES: ZoneDef[] = [
     subtitle: 'Print SOs (2–3 Days Out)',
     badgeColor: '#FB8C00',
     sopTag: 'SOP Step 2',
-    focusPos: [4.15, -12.25],
+    focusPos: [3.95, -12.1],
     bounds: { minX: 3.05, maxX: 11.5, minZ: -15.0, maxZ: -10.75 },
   },
   {

@@ -5,7 +5,7 @@ import { buildIslands } from '../world/buildIslands';
 import { buildOffice } from '../world/buildOffice';
 import { IsometricCameraController } from '../world/camera';
 import { createMaterialPalette } from '../world/materials';
-import type { ZoneDef, ZoneId } from '../world/types';
+import type { AvatarConfig, CameraMode, ZoneDef, ZoneId } from '../world/types';
 import {
   findPath,
   getFloorHeight,
@@ -17,15 +17,18 @@ import {
 import { getZoneAt, getZoneById, PLAYER_SPAWN } from '../world/zones';
 
 export interface WorldCanvasHandle {
-  setOverview: (enabled: boolean) => void;
+  setCameraMode: (mode: CameraMode) => void;
   recenter: () => void;
   jumpToZone: (zoneId: ZoneId) => void;
+  updateAvatarConfig: (config: AvatarConfig) => void;
+  setVirtualMove: (right: number, forward: number) => void;
 }
 
 interface WorldCanvasProps {
   isHostMode: boolean;
+  initialAvatarConfig: AvatarConfig;
   onZoneChange: (zone: ZoneDef | null) => void;
-  onOverviewChange: (isOverview: boolean) => void;
+  onCameraModeChange: (mode: CameraMode) => void;
   onPannedChange: (isPanned: boolean) => void;
 }
 
@@ -36,9 +39,15 @@ function lerpAngle(current: number, target: number, t: number): number {
 }
 
 export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
-  function WorldCanvas({ isHostMode, onZoneChange, onOverviewChange, onPannedChange }, ref) {
+  function WorldCanvas(
+    { isHostMode, initialAvatarConfig, onZoneChange, onCameraModeChange, onPannedChange },
+    ref,
+  ) {
     const containerRef = useRef<HTMLDivElement | null>(null);
     const controllerRef = useRef<IsometricCameraController | null>(null);
+    const virtualMoveRef = useRef<{ right: number; forward: number }>({ right: 0, forward: 0 });
+    const initialAvatarRef = useRef<AvatarConfig>(initialAvatarConfig);
+
     const stateRef = useRef<{
       x: number;
       z: number;
@@ -55,15 +64,23 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
       avatar: null,
     });
 
-    const callbacksRef = useRef({ onZoneChange, onOverviewChange, onPannedChange });
-    callbacksRef.current = { onZoneChange, onOverviewChange, onPannedChange };
+    const callbacksRef = useRef({ onZoneChange, onCameraModeChange, onPannedChange });
+    callbacksRef.current = { onZoneChange, onCameraModeChange, onPannedChange };
 
     useImperativeHandle(ref, () => ({
-      setOverview: (enabled: boolean) => {
+      setCameraMode: (mode: CameraMode) => {
         const ctrl = controllerRef.current;
+        const st = stateRef.current;
         if (!ctrl) return;
-        ctrl.setOverviewMode(enabled);
-        callbacksRef.current.onOverviewChange(enabled);
+        ctrl.setMode(mode, st.rotY);
+        if (mode === 'first_person') {
+          st.path = [];
+          st.ring?.hide();
+          st.avatar?.setVisible(false);
+        } else {
+          st.avatar?.setVisible(true);
+        }
+        callbacksRef.current.onCameraModeChange(mode);
         callbacksRef.current.onPannedChange(false);
       },
       recenter: () => {
@@ -86,13 +103,20 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
         st.ring?.hide();
         st.avatar?.group.position.set(tx, ty, tz);
 
-        if (ctrl.getOverviewMode()) {
-          ctrl.setOverviewMode(false);
-          callbacksRef.current.onOverviewChange(false);
+        if (ctrl.getMode() === 'overview') {
+          ctrl.setMode('isometric');
+          st.avatar?.setVisible(true);
+          callbacksRef.current.onCameraModeChange('isometric');
         }
         ctrl.recenter();
         callbacksRef.current.onPannedChange(false);
         callbacksRef.current.onZoneChange(zone);
+      },
+      updateAvatarConfig: (config: AvatarConfig) => {
+        stateRef.current.avatar?.applyConfig(config);
+      },
+      setVirtualMove: (right: number, forward: number) => {
+        virtualMoveRef.current = { right, forward };
       },
     }));
 
@@ -143,7 +167,7 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
       const materials = createMaterialPalette();
       const office = buildOffice(materials);
       const islands = buildIslands(materials);
-      const avatar = createPlayerAvatar(materials);
+      const avatar = createPlayerAvatar(materials, initialAvatarRef.current);
       const ring = createDestinationRing();
 
       const st = stateRef.current;
@@ -157,11 +181,11 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
 
       const animateHooks = [...office.animate, ...islands.animate];
 
-      // Camera controller
+      // Camera controller (Isometric / 1st Person / Overview)
       const camCtrl = new IsometricCameraController(width, height, isHostMode);
       controllerRef.current = camCtrl;
       camCtrl.snapTo(st.x, st.z, startY);
-      callbacksRef.current.onOverviewChange(camCtrl.getOverviewMode());
+      callbacksRef.current.onCameraModeChange(camCtrl.getMode());
 
       let lastZoneId: ZoneId | null = null;
       const syncZone = () => {
@@ -187,7 +211,10 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
       const pointerNdc = new THREE.Vector2();
       const hitPoint = new THREE.Vector3();
 
-      const activePointers = new Map<number, { x: number; y: number; startX: number; startY: number; startTime: number }>();
+      const activePointers = new Map<
+        number,
+        { x: number; y: number; startX: number; startY: number; startTime: number }
+      >();
       let isDragging = false;
       let lastPinchDist: number | null = null;
       let lastReportedPanned = false;
@@ -201,6 +228,12 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
       };
 
       const onKeyDown = (e: KeyboardEvent) => {
+        if (
+          e.target instanceof HTMLInputElement ||
+          e.target instanceof HTMLTextAreaElement
+        ) {
+          return;
+        }
         const code = e.code;
         if (
           code === 'KeyW' ||
@@ -216,9 +249,10 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
           // Cancel click-to-walk when keyboard takes control
           st.path = [];
           ring.hide();
-          if (camCtrl.getOverviewMode() && !isHostMode) {
-            camCtrl.setOverviewMode(false);
-            callbacksRef.current.onOverviewChange(false);
+          if (camCtrl.getMode() === 'overview' && !isHostMode) {
+            camCtrl.setMode('isometric');
+            avatar.setVisible(true);
+            callbacksRef.current.onCameraModeChange('isometric');
           }
           camCtrl.recenter();
           reportPanned();
@@ -258,6 +292,14 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
         rec.x = e.clientX;
         rec.y = e.clientY;
 
+        if (camCtrl.getMode() === 'first_person') {
+          if (activePointers.size === 1) {
+            camCtrl.rotateFirstPerson(rec.x - prevX, rec.y - prevY);
+            isDragging = true;
+          }
+          return;
+        }
+
         if (activePointers.size === 2) {
           const pts = Array.from(activePointers.values());
           const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
@@ -282,6 +324,8 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
         activePointers.delete(e.pointerId);
         if (activePointers.size < 2) lastPinchDist = null;
         if (!rec) return;
+
+        if (camCtrl.getMode() === 'first_person') return;
 
         const elapsedMs = performance.now() - rec.startTime;
         const movedPx = Math.hypot(e.clientX - rec.startX, e.clientY - rec.startY);
@@ -316,9 +360,10 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
               st.path = path;
               const [gx, gz] = path[path.length - 1];
               ring.showAt(gx, gz, getFloorHeight(gx, gz));
-              if (camCtrl.getOverviewMode() && !isHostMode) {
-                camCtrl.setOverviewMode(false);
-                callbacksRef.current.onOverviewChange(false);
+              if (camCtrl.getMode() === 'overview' && !isHostMode) {
+                camCtrl.setMode('isometric');
+                avatar.setVisible(true);
+                callbacksRef.current.onCameraModeChange('isometric');
                 camCtrl.recenter();
                 reportPanned();
               }
@@ -328,6 +373,7 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
       };
 
       const onWheel = (e: WheelEvent) => {
+        if (camCtrl.getMode() === 'first_person') return;
         e.preventDefault();
         camCtrl.zoomBy(e.deltaY > 0 ? 1.1 : 0.91);
       };
@@ -355,7 +401,8 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
       canvas.addEventListener('wheel', onWheel, { passive: false });
 
       // Main animation loop
-      const PLAYER_SPEED = 4.6;
+      const ISO_SPEED = 4.6;
+      const FP_SPEED = 3.8;
       let rafId = 0;
       let lastTime = performance.now();
       let totalElapsed = 0;
@@ -366,7 +413,7 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
         lastTime = now;
         totalElapsed += dt;
 
-        // Gather keyboard direction (camera-aligned)
+        // Gather keyboard + virtual joystick input
         let inRight = 0;
         let inUp = 0;
         if (keys.has('KeyD') || keys.has('ArrowRight')) inRight += 1;
@@ -374,11 +421,29 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
         if (keys.has('KeyW') || keys.has('ArrowUp')) inUp += 1;
         if (keys.has('KeyS') || keys.has('ArrowDown')) inUp -= 1;
 
-        let speedRatio = 0;
+        const vj = virtualMoveRef.current;
+        const moveRight = inRight + vj.right;
+        const moveUp = inUp + vj.forward;
+        const hasMoveInput = Math.hypot(moveRight, moveUp) > 0.08;
 
-        if (inRight !== 0 || inUp !== 0) {
-          const [wx, wz] = IsometricCameraController.screenToWorldDir(inRight, inUp);
-          const step = PLAYER_SPEED * dt;
+        let speedRatio = 0;
+        const activeMode = camCtrl.getMode();
+
+        if (activeMode === 'first_person') {
+          if (hasMoveInput) {
+            const [wx, wz] = camCtrl.getFirstPersonWorldDir(moveRight, moveUp);
+            const mag = Math.min(1, Math.hypot(moveRight, moveUp));
+            const step = FP_SPEED * mag * dt;
+            const [nx, nz] = moveWithSlide(st.x, st.z, wx * step, wz * step, 0.22);
+            st.x = nx;
+            st.z = nz;
+            speedRatio = mag;
+          }
+          st.rotY = camCtrl.getFirstPersonAvatarRotY();
+        } else if (hasMoveInput) {
+          const [wx, wz] = IsometricCameraController.screenToWorldDir(moveRight, moveUp);
+          const mag = Math.min(1, Math.hypot(moveRight, moveUp));
+          const step = ISO_SPEED * mag * dt;
           const [nx, nz] = moveWithSlide(st.x, st.z, wx * step, wz * step, 0.22);
           const movedDist = Math.hypot(nx - st.x, nz - st.z);
           st.x = nx;
@@ -390,7 +455,7 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
           const dx = tx - st.x;
           const dz = tz - st.z;
           const dist = Math.hypot(dx, dz);
-          const step = PLAYER_SPEED * dt;
+          const step = ISO_SPEED * dt;
           if (dist <= step + 0.06) {
             st.x = tx;
             st.z = tz;
@@ -437,6 +502,7 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
         canvas.removeEventListener('pointercancel', onPointerUp);
         canvas.removeEventListener('wheel', onWheel);
 
+        avatar.dispose();
         scene.traverse((obj) => {
           if (obj instanceof THREE.Mesh || obj instanceof THREE.InstancedMesh) {
             obj.geometry?.dispose();

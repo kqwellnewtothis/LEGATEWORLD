@@ -44,3 +44,13 @@ export interface FloatingLabelDef {
   position: [number, number, number];
   scale?: number;
 }
+
+export type CameraMode = 'isometric' | 'first_person' | 'overview';
+export type AvatarGender = 'male' | 'female';
+export type AvatarOutfit = 'neon_orange' | 'legate_red' | 'white_polo' | 'black_tee';
+
+export interface AvatarConfig {
+  username: string;
+  gender: AvatarGender;
+  outfit: AvatarOutfit;
+}

@@ -30,7 +30,10 @@ export interface MaterialPalette {
 
   poloRed: THREE.MeshLambertMaterial;
   poloOrange: THREE.MeshLambertMaterial;
+  poloNeonOrange: THREE.MeshLambertMaterial;
   shirtWhite: THREE.MeshLambertMaterial;
+  shirtBlack: THREE.MeshLambertMaterial;
+  collarDark: THREE.MeshLambertMaterial;
   limeStool: THREE.MeshLambertMaterial;
   pinkStool: THREE.MeshLambertMaterial;
   greyStool: THREE.MeshLambertMaterial;
@@ -114,7 +117,16 @@ export function createMaterialPalette(): MaterialPalette {
 
   const poloRed = track(new THREE.MeshLambertMaterial({ color: 0xe53935 }));
   const poloOrange = track(new THREE.MeshLambertMaterial({ color: 0xfb8c00 }));
+  const poloNeonOrange = track(
+    new THREE.MeshLambertMaterial({
+      color: 0xff5e00,
+      emissive: 0xff4500,
+      emissiveIntensity: 0.32,
+    }),
+  );
   const shirtWhite = track(new THREE.MeshLambertMaterial({ color: 0xf5f7fa }));
+  const shirtBlack = track(new THREE.MeshLambertMaterial({ color: 0x1e2228 }));
+  const collarDark = track(new THREE.MeshLambertMaterial({ color: 0x1b2026 }));
   const limeStool = track(new THREE.MeshLambertMaterial({ color: 0x9ccc3c }));
   const pinkStool = track(new THREE.MeshLambertMaterial({ color: 0xe49cb0 }));
   const greyStool = track(new THREE.MeshLambertMaterial({ color: 0x767c82 }));
@@ -214,7 +226,10 @@ export function createMaterialPalette(): MaterialPalette {
     giantYellow,
     poloRed,
     poloOrange,
+    poloNeonOrange,
     shirtWhite,
+    shirtBlack,
+    collarDark,
     limeStool,
     pinkStool,
     greyStool,

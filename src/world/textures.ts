@@ -733,3 +733,58 @@ export function createLabelSpriteTexture(
   const texture = finishTexture(registry, canvas);
   return { texture, aspect: w / h };
 }
+
+/**
+ * Generates a standalone disposable nametag texture (NOT registered in TextureRegistry)
+ * so real-time username/outfit updates can cleanly dispose the previous texture.
+ */
+export function createNametagTexture(
+  name: string,
+  accentColor = '#FF5E00',
+): { texture: THREE.CanvasTexture; aspect: number } {
+  const cleanName = (name.trim() || 'Guest').slice(0, 18);
+  const h = 84;
+  const measureCanvas = document.createElement('canvas');
+  const mctx = measureCanvas.getContext('2d')!;
+  mctx.font = '800 36px "Plus Jakarta Sans", Arial, sans-serif';
+  const textW = mctx.measureText(cleanName).width;
+  const w = Math.max(220, Math.min(560, Math.ceil(textW + 104)));
+
+  const [canvas, ctx] = makeCanvas(w, h);
+  ctx.clearRect(0, 0, w, h);
+
+  // Drop shadow
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+  ctx.beginPath();
+  ctx.roundRect(10, 12, w - 20, h - 18, 28);
+  ctx.fill();
+
+  // Crisp pill background
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.97)';
+  ctx.beginPath();
+  ctx.roundRect(8, 6, w - 20, h - 18, 26);
+  ctx.fill();
+
+  // Accent border stroke
+  ctx.strokeStyle = accentColor;
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  // Color dot
+  ctx.fillStyle = accentColor;
+  ctx.beginPath();
+  ctx.arc(38, h * 0.5 - 3, 12, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Username text
+  ctx.fillStyle = '#18212B';
+  ctx.font = '800 36px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(cleanName, 64, h * 0.5 - 2);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.needsUpdate = true;
+  return { texture, aspect: w / h };
+}

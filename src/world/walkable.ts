@@ -10,9 +10,9 @@ export const OPS_MEZZ_BOUNDS = {
 } as const;
 
 export const STAIR_BOUNDS = {
-  minX: 3.14,
-  maxX: 4.64,
-  bottomZ: -7.75,
+  minX: 3.08,
+  maxX: 4.13,
+  bottomZ: -7.85,
   topZ: -10.75,
 } as const;
 
@@ -105,8 +105,8 @@ export const OBSTACLES: ObstacleBox[] = [
   { minX: 7.37, maxX: 11.5, minZ: -7.64, maxZ: -7.46 },
   // Boss West frosted glass (doorway OPEN at Z: -7.8..-8.8)
   { minX: 7.29, maxX: 7.45, minZ: -10.75, maxZ: -8.8 },
-  // Operations South wall (stair doorway OPEN at X: 3.14..4.64)
-  { minX: 4.7, maxX: 11.5, minZ: -10.84, maxZ: -10.66 },
+  // Operations South wall (slim stair doorway OPEN at X: 3.08..4.13)
+  { minX: 4.2, maxX: 11.5, minZ: -10.84, maxZ: -10.66 },
   // Operations West wall (separates Pantry)
   { minX: 2.96, maxX: 3.14, minZ: -15.0, maxZ: -10.75 },
   // Tea Room / Toilet partial wall
@@ -115,26 +115,26 @@ export const OBSTACLES: ObstacleBox[] = [
   { minX: 1.96, maxX: 2.14, minZ: -15.0, maxZ: -10.55 },
   { minX: 0.0, maxX: 1.05, minZ: -12.74, maxZ: -12.56 },
 
-  // Black metal staircase side handrails (keeps X: 3.14..4.64 wide open)
-  { minX: 3.02, maxX: 3.14, minZ: -10.75, maxZ: -7.75 },
-  { minX: 4.64, maxX: 4.76, minZ: -10.75, maxZ: -7.75 },
+  // Slim 1.05m black metal staircase side handrails (keeps X: 3.08..4.13 wide open)
+  { minX: 2.98, maxX: 3.08, minZ: -10.75, maxZ: -7.85 },
+  { minX: 4.13, maxX: 4.23, minZ: -10.75, maxZ: -7.85 },
 
   // ---- #09-32 Major Furniture ----
   // Product / Purchase / IT desk cluster (rotated N-S: 1.38m W x 2.8m D)
   { minX: 1.42, maxX: 2.88, minZ: -3.1, maxZ: -0.26 },
   // Copier, shelf & relocated Lyreco paper stacks in front of orange wall
   { minX: 3.65, maxX: 4.7, minZ: -2.38, maxZ: -0.32 },
-  // Central Marketing row
-  { minX: 0.35, maxX: 1.4, minZ: -6.88, maxZ: -4.12 },
-  // Central Marketing/Drafter cluster (rotated N-S: 1.5m W x 2.6m D)
-  { minX: 4.92, maxX: 6.48, minZ: -7.72, maxZ: -5.08 },
-  // Low credenza relocated under CNY wall
-  { minX: 5.25, maxX: 6.65, minZ: -10.62, maxZ: -9.98 },
-  // Stacked stools
-  { minX: 3.1, maxX: 4.05, minZ: -6.15, maxZ: -5.35 },
-  // Operations Team 10-seater block, 3 wooden cabinets (shifted North), & printer desk
+  // Central Marketing 3-desk row (shifted East away from grass wall)
+  { minX: 1.1, maxX: 2.0, minZ: -6.95, maxZ: -4.35 },
+  // Central Marketing/Drafter 6-seater (moved North across from Boss Room)
+  { minX: 4.82, maxX: 6.28, minZ: -9.64, maxZ: -7.06 },
+  // Low credenza relocated along Lady Boss frosted glass
+  { minX: 7.24, maxX: 7.82, minZ: -7.32, maxZ: -5.98 },
+  // Stacked stools (clear of stair approach)
+  { minX: 3.85, maxX: 4.85, minZ: -6.15, maxZ: -5.3 },
+  // Operations Team 10-seater block, 3 wooden cabinets (slimmer), & printer desk
   { minX: 4.65, maxX: 10.65, minZ: -13.65, maxZ: -12.15 },
-  { minX: 3.08, maxX: 3.56, minZ: -14.95, maxZ: -11.42 },
+  { minX: 3.08, maxX: 3.5, minZ: -14.95, maxZ: -11.55 },
   { minX: 4.82, maxX: 5.52, minZ: -11.4, maxZ: -10.82 },
   // Accounts & HR 6-seater cluster, glass cabinets, filing cabinet, cart
   { minX: 7.58, maxX: 10.22, minZ: -2.48, maxZ: -1.08 },
