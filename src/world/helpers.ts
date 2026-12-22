@@ -162,7 +162,12 @@ export function addMonitor(
   addBox(g, 0.16, 0.02, 0.14, materials.blackMetal, 0, 0.01, 0);
   addBox(g, 0.04, 0.14, 0.04, materials.blackMetal, 0, 0.08, -0.02);
   addBox(g, 0.46, 0.28, 0.03, materials.blackMetal, 0, 0.26, 0);
-  addBox(g, 0.42, 0.24, 0.01, screenMat ?? materials.screenGlow, 0, 0.26, 0.018);
+  const screen = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.42, 0.24),
+    screenMat ?? materials.screenGlow,
+  );
+  screen.position.set(0, 0.26, 0.017);
+  g.add(screen);
 
   if (includePeripherals) {
     // Low-poly keyboard, keybed, mousepad & mouse oriented toward chair (+Z)
@@ -175,7 +180,27 @@ export function addMonitor(
   parent.add(g);
 }
 
-/** Adds a simple low-poly desk block with edge trim, legs & horizontal crossbars */
+/** Places a subtle feathered contact shadow plane underneath furniture so it sits grounded */
+export function addContactShadow(
+  parent: THREE.Object3D,
+  materials: MaterialPalette,
+  x: number,
+  z: number,
+  w: number,
+  d: number,
+  y = 0.009,
+): THREE.Mesh {
+  const shadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(w + 0.26, d + 0.26),
+    materials.softRectShadow,
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.set(x, y, z);
+  parent.add(shadow);
+  return shadow;
+}
+
+/** Adds a simple low-poly desk block with edge trim, legs, crossbars & grounded contact shadow */
 export function addDeskSurface(
   parent: THREE.Object3D,
   materials: MaterialPalette,
@@ -186,6 +211,7 @@ export function addDeskSurface(
   topMat: THREE.Material,
   height = 0.74,
 ): void {
+  addContactShadow(parent, materials, x, z, w, d);
   addBox(parent, w, 0.05, d, topMat, x, height - 0.025, z);
   // Subtle dark under-apron / edge trim frame
   addBox(parent, Math.max(0.1, w - 0.03), 0.028, Math.max(0.1, d - 0.03), materials.deskEdgeTrim, x, height - 0.062, z);

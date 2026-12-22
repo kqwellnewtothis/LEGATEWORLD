@@ -1,14 +1,25 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type MutableRefObject,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
+import type { RemotePlayerState } from '../lib/useMultiplayer';
 import {
   getStationActionLabel,
   isZoneIdLockedByPhase,
+  OFFICE_EASTER_EGGS,
+  SOP_STATIONS,
   type SopProgressState,
 } from '../state/sopState';
 import type {
   AvatarConfig,
   CameraMode,
+  EasterEggId,
   EmoteSymbol,
   HostPhase,
+  LocalPoseSnapshot,
   SopStationId,
   ZoneDef,
   ZoneId,
@@ -20,6 +31,7 @@ import {
 } from '../world/zones';
 import { OUTFIT_OPTIONS } from './AvatarModal';
 import { JobFolderHud } from './JobFolderHud';
+import { MiniMap } from './MiniMap';
 
 interface HudOverlayProps {
   currentZone: ZoneDef | null;
@@ -28,17 +40,25 @@ interface HudOverlayProps {
   isHostMode: boolean;
   avatarConfig: AvatarConfig;
   sopProgress: SopProgressState;
+  targetStation: SopStationId | null;
   hostPhase: HostPhase;
   nearbyStation: SopStationId | null;
+  nearbyEasterEgg: EasterEggId | null;
   onlineCount: number;
   isMultiplayerLive: boolean;
+  sfxMuted: boolean;
   toastMessage: string | null;
+  localPoseRef: MutableRefObject<LocalPoseSnapshot>;
+  remotePlayersRef: MutableRefObject<Map<string, RemotePlayerState>>;
   onSetCameraMode: (mode: CameraMode) => void;
   onRecenter: () => void;
   onJumpToZone: (zoneId: ZoneId) => void;
   onOpenCustomize: () => void;
   onVirtualMove: (right: number, forward: number) => void;
   onInteractStation: (stationId: SopStationId) => void;
+  onInteractEasterEgg: (eggId: EasterEggId) => void;
+  onWalkToTarget: () => void;
+  onToggleMute: () => void;
   onOpenReceipt: () => void;
   onResetSop: () => void;
   onSendEmote: (emoji: EmoteSymbol) => void;
@@ -69,17 +89,25 @@ export function HudOverlay({
   isHostMode,
   avatarConfig,
   sopProgress,
+  targetStation,
   hostPhase,
   nearbyStation,
+  nearbyEasterEgg,
   onlineCount,
   isMultiplayerLive,
+  sfxMuted,
   toastMessage,
+  localPoseRef,
+  remotePlayersRef,
   onSetCameraMode,
   onRecenter,
   onJumpToZone,
   onOpenCustomize,
   onVirtualMove,
   onInteractStation,
+  onInteractEasterEgg,
+  onWalkToTarget,
+  onToggleMute,
   onOpenReceipt,
   onResetSop,
   onSendEmote,
@@ -88,11 +116,65 @@ export function HudOverlay({
   const [hintDismissed, setHintDismissed] = useState(false);
   const [dpadDirs, setDpadDirs] = useState<DpadDirs>(IDLE_DPAD);
   const dpadPointerIdRef = useRef<number | null>(null);
+  const compassArrowRef = useRef<HTMLSpanElement | null>(null);
+  const compassDistRef = useRef<HTMLSpanElement | null>(null);
 
   const isOverview = cameraMode === 'overview';
   const isFirstPerson = cameraMode === 'first_person';
   const outfitSwatch =
     OUTFIT_OPTIONS.find((o) => o.id === avatarConfig.outfit)?.swatch ?? '#FF5E00';
+  const targetMeta = targetStation ? SOP_STATIONS[targetStation] : null;
+  const eggMeta = nearbyEasterEgg
+    ? OFFICE_EASTER_EGGS.find((e) => e.id === nearbyEasterEgg) ?? null
+    : null;
+
+  // Lightweight DOM-only rAF updater for Objective Compass arrow & distance (0 React re-renders)
+  useEffect(() => {
+    if (!targetMeta || isHostMode) return;
+    let rafId = 0;
+    let lastUpdate = 0;
+    let lastDistText = '';
+    let lastDegText = '';
+    const updateCompass = (now: number) => {
+      rafId = requestAnimationFrame(updateCompass);
+      if (document.hidden || now - lastUpdate < 65) return;
+      lastUpdate = now;
+      const pose = localPoseRef.current;
+      const dx = targetMeta.pos[0] - pose.x;
+      const dz = targetMeta.pos[2] - pose.z;
+      const dist = Math.hypot(dx, dz);
+
+      const nextDist = dist < 1.8 ? 'Here' : `${Math.round(dist)}m`;
+      if (compassDistRef.current && nextDist !== lastDistText) {
+        lastDistText = nextDist;
+        compassDistRef.current.textContent = nextDist;
+      }
+      if (compassArrowRef.current) {
+        let angleRad = 0;
+        if (cameraMode === 'first_person') {
+          const fx = -Math.sin(pose.camYaw);
+          const fz = -Math.cos(pose.camYaw);
+          const rx = Math.cos(pose.camYaw);
+          const rz = -Math.sin(pose.camYaw);
+          const fwdDot = dx * fx + dz * fz;
+          const rightDot = dx * rx + dz * rz;
+          angleRad = Math.atan2(rightDot, fwdDot);
+        } else {
+          // Isometric / Overview SE screen-aligned basis vectors
+          const rightDot = (dx - dz) * 0.7071;
+          const upDot = (-dx - dz) * 0.7071;
+          angleRad = Math.atan2(rightDot, upDot);
+        }
+        const degStr = `${((angleRad * 180) / Math.PI).toFixed(1)}deg`;
+        if (degStr !== lastDegText) {
+          lastDegText = degStr;
+          compassArrowRef.current.style.transform = `rotate(${degStr})`;
+        }
+      }
+    };
+    rafId = requestAnimationFrame(updateCompass);
+    return () => cancelAnimationFrame(rafId);
+  }, [cameraMode, isHostMode, localPoseRef, targetMeta]);
 
   useEffect(() => {
     if (!isFirstPerson) {
@@ -229,61 +311,107 @@ export function HudOverlay({
               onResetSop={onResetSop}
             />
           )}
-        </div>
 
-        <nav className="hud-actions" aria-label="View controls">
-          {isPanned && !isFirstPerson && (
+          {!isHostMode && targetMeta && (
             <button
-              id="btn-recenter"
+              id="objective-compass"
               type="button"
-              className="hud-btn"
-              onClick={onRecenter}
+              className="objective-compass"
+              onClick={onWalkToTarget}
+              title={`Guide to ${targetMeta.label}`}
             >
-              Recenter
+              <span
+                ref={compassArrowRef}
+                className="compass-arrow"
+                style={{ backgroundColor: targetMeta.color }}
+                aria-hidden="true"
+              >
+                ▲
+              </span>
+              <span className="compass-text">
+                <strong>{targetMeta.shortTag}</strong> {targetMeta.label}
+              </span>
+              <span ref={compassDistRef} className="compass-dist">
+                --m
+              </span>
             </button>
           )}
+        </div>
 
-          {/* 3-Way Camera Mode Segmented Control */}
-          <div className="camera-segmented" role="group" aria-label="Camera mode">
-            {CAMERA_MODES.map((m) => (
+        <div className="hud-right-stack">
+          <nav className="hud-actions" aria-label="View controls">
+            {isPanned && !isFirstPerson && (
               <button
-                key={m.id}
-                id={m.elementId}
+                id="btn-recenter"
                 type="button"
-                aria-pressed={cameraMode === m.id}
-                className={`seg-btn ${cameraMode === m.id ? 'seg-btn-active' : ''}`}
-                onClick={() => onSetCameraMode(m.id)}
+                className="hud-btn"
+                onClick={onRecenter}
               >
-                {m.label}
+                Recenter
               </button>
-            ))}
-          </div>
+            )}
 
-          <button
-            id="btn-customize"
-            type="button"
-            className="hud-btn hud-btn-customize"
-            onClick={onOpenCustomize}
-          >
-            <span
-              className="btn-outfit-dot"
-              style={{ backgroundColor: outfitSwatch }}
-              aria-hidden="true"
+            {/* 3-Way Camera Mode Segmented Control */}
+            <div className="camera-segmented" role="group" aria-label="Camera mode">
+              {CAMERA_MODES.map((m) => (
+                <button
+                  key={m.id}
+                  id={m.elementId}
+                  type="button"
+                  aria-pressed={cameraMode === m.id}
+                  className={`seg-btn ${cameraMode === m.id ? 'seg-btn-active' : ''}`}
+                  onClick={() => onSetCameraMode(m.id)}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+
+            <button
+              id="btn-mute"
+              type="button"
+              className="hud-btn hud-btn-icon"
+              aria-label={sfxMuted ? 'Unmute sound effects' : 'Mute sound effects'}
+              aria-pressed={sfxMuted}
+              onClick={onToggleMute}
+            >
+              {sfxMuted ? '🔇' : '🔊'}
+            </button>
+
+            <button
+              id="btn-customize"
+              type="button"
+              className="hud-btn hud-btn-customize"
+              onClick={onOpenCustomize}
+            >
+              <span
+                className="btn-outfit-dot"
+                style={{ backgroundColor: outfitSwatch }}
+                aria-hidden="true"
+              />
+              Customize
+            </button>
+
+            <button
+              id="btn-zones"
+              type="button"
+              className={`hud-btn ${zonesOpen ? 'hud-btn-active' : ''}`}
+              aria-expanded={zonesOpen}
+              aria-controls="zones-panel"
+              onClick={() => setZonesOpen((v) => !v)}
+            >
+              Zones
+            </button>
+          </nav>
+
+          {!zonesOpen && (
+            <MiniMap
+              localPoseRef={localPoseRef}
+              remotePlayersRef={remotePlayersRef}
+              targetStation={targetStation}
             />
-            Customize
-          </button>
-
-          <button
-            id="btn-zones"
-            type="button"
-            className={`hud-btn ${zonesOpen ? 'hud-btn-active' : ''}`}
-            aria-expanded={zonesOpen}
-            aria-controls="zones-panel"
-            onClick={() => setZonesOpen((v) => !v)}
-          >
-            Zones
-          </button>
-        </nav>
+          )}
+        </div>
       </header>
 
       {/* Quick-Jump Zones Drawer */}
@@ -409,9 +537,9 @@ export function HudOverlay({
         </div>
       )}
 
-      {/* Bottom Area: Floating Interact CTA, Hint & Emote Reaction Bar */}
+      {/* Bottom Area: Floating Interact CTA, Easter Egg CTA, Hint & Emote Bar */}
       <div className="hud-bottom-dock">
-        {nearbyStation && (
+        {nearbyStation ? (
           <button
             id="btn-interact-station"
             type="button"
@@ -422,6 +550,18 @@ export function HudOverlay({
             <span>{getStationActionLabel(nearbyStation, sopProgress)}</span>
             <kbd className="interact-key">E</kbd>
           </button>
+        ) : (
+          eggMeta && (
+            <button
+              id="btn-interact-easter-egg"
+              type="button"
+              className="interact-cta easter-cta"
+              onClick={() => onInteractEasterEgg(eggMeta.id)}
+            >
+              <span>{eggMeta.actionLabel}</span>
+              <kbd className="interact-key">E</kbd>
+            </button>
+          )
         )}
 
         <div className="hud-bottom-row">
@@ -431,8 +571,8 @@ export function HudOverlay({
             <div id="controls-hint" className="controls-hint">
               {isFirstPerson ? (
                 <span>
-                  <strong>Drag</strong> to look &nbsp;•&nbsp;{' '}
-                  <strong>WASD / D-Pad</strong> to walk
+                  <strong>Swipe (still)</strong> to look &nbsp;•&nbsp;{' '}
+                  <strong>D-Pad / WASD</strong> to steer &amp; walk
                 </span>
               ) : (
                 <span>

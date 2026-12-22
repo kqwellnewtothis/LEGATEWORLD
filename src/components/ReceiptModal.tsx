@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { RECEIPT_CHECKPOINTS } from '../state/sopState';
 
 interface ReceiptModalProps {
@@ -7,6 +7,18 @@ interface ReceiptModalProps {
   completedCount: number;
   onlineCount: number;
   onClose: () => void;
+}
+
+interface ConfettiPiece {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  w: number;
+  h: number;
+  rot: number;
+  vrot: number;
+  color: string;
 }
 
 function formatReceiptDate(iso: string | null): string {
@@ -122,6 +134,7 @@ export function ReceiptModal({
   onClose,
 }: ReceiptModalProps) {
   const timestamp = useMemo(() => formatReceiptDate(completedAt), [completedAt]);
+  const confettiRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -131,6 +144,72 @@ export function ReceiptModal({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
+  useEffect(() => {
+    const canvas = confettiRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const colors = ['#FF5E00', '#FDD835', '#0E8A72', '#25D366', '#38BDF8', '#E53935'];
+    const pieces: ConfettiPiece[] = Array.from({ length: 75 }, (_, i) => {
+      const fromLeft = i % 2 === 0;
+      return {
+        x: fromLeft ? w * 0.18 + Math.random() * 80 : w * 0.82 - Math.random() * 80,
+        y: h * 0.25 + (Math.random() - 0.5) * 90,
+        vx: (fromLeft ? 1 : -1) * (120 + Math.random() * 240) + (Math.random() - 0.5) * 80,
+        vy: -260 - Math.random() * 280,
+        w: 6 + Math.random() * 6,
+        h: 4 + Math.random() * 5,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 10,
+        color: colors[i % colors.length],
+      };
+    });
+
+    const start = performance.now();
+    let last = start;
+    let rafId = 0;
+    const durationMs = 3400;
+
+    const tick = (now: number) => {
+      const elapsed = now - start;
+      if (elapsed >= durationMs) {
+        ctx.clearRect(0, 0, w, h);
+        return;
+      }
+      const dt = Math.min(0.05, (now - last) * 0.001);
+      last = now;
+      const alpha = elapsed > durationMs - 800 ? Math.max(0, (durationMs - elapsed) / 800) : 1;
+      ctx.clearRect(0, 0, w, h);
+      ctx.globalAlpha = alpha;
+      for (const p of pieces) {
+        p.vy += 520 * dt;
+        p.vx *= 1 - 0.6 * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.rot += p.vrot * dt;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.w * 0.5, -p.h * 0.5, p.w, p.h);
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, []);
+
   return (
     <div
       className="modal-backdrop receipt-backdrop"
@@ -139,6 +218,7 @@ export function ReceiptModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
+      <canvas ref={confettiRef} className="confetti-canvas" aria-hidden="true" />
       <div className="receipt-wrapper" role="dialog" aria-modal="true" aria-label="Legate Digital Receipt">
         <div id="receipt-card" className="receipt-paper">
           <div className="receipt-serrated receipt-serrated-top" aria-hidden="true" />

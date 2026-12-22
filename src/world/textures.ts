@@ -1064,4 +1064,317 @@ export function createEagleSunsetTexture(
   return finishTexture(registry, canvas);
 }
 
+/** 256×256 grayscale plank bump map aligned identically with createVinylFloorTexture (seed 101) */
+export function createVinylBumpTexture(
+  registry: TextureRegistry,
+  repeatX = 4.6,
+  repeatY = 6.0,
+): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(256, 256);
+  const rand = seeded(101);
+
+  ctx.fillStyle = '#C8C8C8';
+  ctx.fillRect(0, 0, 256, 256);
+
+  const plankCount = 8;
+  const plankH = 256 / plankCount;
+  for (let i = 0; i < plankCount; i++) {
+    const shade = 192 + Math.floor(rand() * 18) - 8;
+    ctx.fillStyle = `rgb(${shade}, ${shade}, ${shade})`;
+    ctx.fillRect(0, i * plankH, 256, plankH - 1.5);
+
+    ctx.strokeStyle = 'rgba(130, 130, 130, 0.35)';
+    ctx.lineWidth = 1;
+    for (let g = 0; g < 6; g++) {
+      const y = i * plankH + 3 + rand() * (plankH - 6);
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(256, y + (rand() - 0.5) * 3);
+      ctx.stroke();
+    }
+
+    const jointX = Math.floor(((i * 97 + 40) % 220) + 18);
+    ctx.fillStyle = '#383838';
+    ctx.fillRect(jointX, i * plankH, 2, plankH);
+    ctx.fillRect(0, i * plankH + plankH - 1.5, 256, 1.5);
+  }
+
+  return finishTexture(registry, canvas, { repeatX, repeatY, srgb: false });
+}
+
+/** 256×256 grayscale architectural concrete bump map (seed 303) */
+export function createConcreteBumpTexture(
+  registry: TextureRegistry,
+  repeatX = 1.8,
+  repeatY = 1.4,
+): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(256, 256);
+  const rand = seeded(303);
+
+  ctx.fillStyle = '#929292';
+  ctx.fillRect(0, 0, 256, 256);
+
+  for (let i = 0; i < 650; i++) {
+    const x = rand() * 256;
+    const y = rand() * 256;
+    const w = 6 + rand() * 28;
+    const h = 4 + rand() * 20;
+    const v = 106 + Math.floor(rand() * 82);
+    ctx.fillStyle = `rgba(${v}, ${v}, ${v}, 0.25)`;
+    ctx.beginPath();
+    ctx.ellipse(x, y, w * 0.5, h * 0.5, rand() * Math.PI, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  for (let i = 0; i < 500; i++) {
+    const x = rand() * 256;
+    const y = rand() * 256;
+    const r = 0.8 + rand() * 1.8;
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(65, 65, 65, 0.35)' : 'rgba(215, 215, 215, 0.28)';
+    ctx.fillRect(x, y, r, r);
+  }
+
+  return finishTexture(registry, canvas, { repeatX, repeatY, srgb: false });
+}
+
+/** 256×256 grayscale turf bump map for tactile artificial grass wall relief (seed 404) */
+export function createGrassBumpTexture(
+  registry: TextureRegistry,
+  repeatX = 3.2,
+  repeatY = 1.6,
+): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(256, 256);
+  const rand = seeded(404);
+
+  ctx.fillStyle = '#2E2E2E';
+  ctx.fillRect(0, 0, 256, 256);
+
+  for (let i = 0; i < 2000; i++) {
+    const x = rand() * 256;
+    const y = rand() * 256;
+    const r = 1.4 + rand() * 3.8;
+    const v = 175 + Math.floor(rand() * 80);
+    ctx.fillStyle = `rgb(${v}, ${v}, ${v})`;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  return finishTexture(registry, canvas, { repeatX, repeatY, srgb: false });
+}
+
+/** Crisp procedural Office / Synergix ERP UI texture for desktop monitors */
+export function createMonitorUiTexture(
+  registry: TextureRegistry,
+  variant: 'office' | 'synergix' = 'office',
+): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(256, 144);
+
+  if (variant === 'synergix') {
+    ctx.fillStyle = '#0F1F24';
+    ctx.fillRect(0, 0, 256, 144);
+    ctx.fillStyle = '#0E8A72';
+    ctx.fillRect(0, 0, 256, 24);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '800 11px "Plus Jakarta Sans", Arial, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('SYNERGIX ERP • SO VERIFY', 10, 15);
+
+    ctx.fillStyle = '#142A30';
+    ctx.fillRect(0, 24, 46, 120);
+    for (let i = 0; i < 5; i++) {
+      ctx.fillStyle = i === 1 ? '#1EE3B3' : 'rgba(255,255,255,0.22)';
+      ctx.fillRect(8, 34 + i * 18, 30, 8);
+    }
+
+    const cardColors = ['#1EE3B3', '#38BDF8', '#FBBF24'];
+    for (let i = 0; i < 3; i++) {
+      ctx.fillStyle = '#18333B';
+      ctx.fillRect(54 + i * 65, 32, 58, 34);
+      ctx.fillStyle = cardColors[i];
+      ctx.fillRect(58 + i * 65, 38, 22, 5);
+      ctx.fillStyle = '#E2F8F3';
+      ctx.fillRect(58 + i * 65, 49, 44, 9);
+    }
+
+    ctx.fillStyle = '#10B981';
+    ctx.fillRect(194, 4, 52, 16);
+    ctx.fillStyle = '#062C22';
+    ctx.font = '900 9px "Plus Jakarta Sans", Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('PAID ✓', 220, 15);
+
+    ctx.fillStyle = '#162F36';
+    ctx.fillRect(54, 74, 192, 60);
+    for (let r = 0; r < 4; r++) {
+      ctx.fillStyle = r % 2 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.02)';
+      ctx.fillRect(58, 79 + r * 13, 184, 10);
+      ctx.fillStyle = '#7DD3FC';
+      ctx.fillRect(62, 82 + r * 13, 38, 4);
+      ctx.fillStyle = 'rgba(226,232,240,0.45)';
+      ctx.fillRect(108, 82 + r * 13, 76, 4);
+      ctx.fillStyle = '#34D399';
+      ctx.fillRect(198, 82 + r * 13, 36, 4);
+    }
+  } else {
+    ctx.fillStyle = '#F4F7FA';
+    ctx.fillRect(0, 0, 256, 144);
+    ctx.fillStyle = '#1E293B';
+    ctx.fillRect(0, 0, 256, 20);
+    ctx.fillStyle = '#FF5E00';
+    ctx.fillRect(8, 6, 8, 8);
+    ctx.fillStyle = '#94A3B8';
+    ctx.fillRect(22, 7, 64, 5);
+    ctx.fillStyle = '#38BDF8';
+    ctx.fillRect(198, 6, 48, 8);
+
+    ctx.fillStyle = '#E2E8F0';
+    ctx.fillRect(0, 20, 38, 124);
+    for (let i = 0; i < 6; i++) {
+      ctx.fillStyle = i === 0 ? '#3B82F6' : '#94A3B8';
+      ctx.fillRect(7, 29 + i * 16, 24, 7);
+    }
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(46, 28, 120, 106);
+    ctx.strokeStyle = '#CBD5E1';
+    ctx.lineWidth = 1;
+    for (let r = 0; r < 7; r++) {
+      const y = 28 + r * 15;
+      ctx.beginPath();
+      ctx.moveTo(46, y);
+      ctx.lineTo(166, y);
+      ctx.stroke();
+      if (r > 0) {
+        ctx.fillStyle = r % 2 === 0 ? '#64748B' : '#94A3B8';
+        ctx.fillRect(51, y - 10, 32, 4);
+        ctx.fillStyle = r === 2 ? '#FB8C00' : '#0EA5E9';
+        ctx.fillRect(92, y - 10, 26 + ((r * 13) % 24), 4);
+        ctx.fillStyle = '#CBD5E1';
+        ctx.fillRect(148, y - 10, 13, 4);
+      }
+    }
+    ctx.fillStyle = '#0EA5E9';
+    ctx.fillRect(46, 28, 120, 14);
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(174, 28, 74, 52);
+    const heights = [18, 30, 22, 36, 28];
+    heights.forEach((bh, i) => {
+      ctx.fillStyle = i === 3 ? '#FF5E00' : '#3B82F6';
+      ctx.fillRect(182 + i * 12, 74 - bh, 8, bh);
+    });
+
+    ctx.fillStyle = '#0F172A';
+    ctx.fillRect(174, 86, 74, 48);
+    ctx.strokeStyle = '#38BDF8';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(182, 94, 58, 32);
+    for (let gx = 192; gx < 240; gx += 10) {
+      ctx.beginPath();
+      ctx.moveTo(gx, 94);
+      ctx.lineTo(gx, 126);
+      ctx.stroke();
+    }
+  }
+
+  return finishTexture(registry, canvas);
+}
+
+/**
+ * 128×128 feathered dark rounded-rect shadow texture built with concentric rounded rects
+ * (no ctx.filter so iOS Safari renders soft furniture contact shadows reliably).
+ */
+export function createSoftRectShadowTexture(registry: TextureRegistry): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(128, 128);
+  ctx.clearRect(0, 0, 128, 128);
+
+  const passes = 14;
+  for (let i = 0; i < passes; i++) {
+    const t = i / (passes - 1);
+    const inset = 4 + t * 22;
+    const radius = Math.max(4, 26 - t * 14);
+    const alpha = 0.08 + t * 0.075;
+    ctx.fillStyle = `rgba(15, 23, 42, ${alpha.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.roundRect(inset, inset, 128 - inset * 2, 128 - inset * 2, radius);
+    ctx.fill();
+  }
+
+  return finishTexture(registry, canvas);
+}
+
+/** Smooth 64×64 radial contact shadow texture for rounded avatars */
+export function createSoftCircleShadowTexture(registry: TextureRegistry): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(64, 64);
+  ctx.clearRect(0, 0, 64, 64);
+
+  const grad = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
+  grad.addColorStop(0, 'rgba(15, 23, 42, 0.92)');
+  grad.addColorStop(0.55, 'rgba(15, 23, 42, 0.45)');
+  grad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 64, 64);
+
+  return finishTexture(registry, canvas);
+}
+
+/** Smooth vertical daylight gradient for the inverted sky dome sphere */
+export function createSkyDomeTexture(registry: TextureRegistry): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(32, 256);
+  const grad = ctx.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0.0, '#7AB8EB');
+  grad.addColorStop(0.32, '#9DC8EE');
+  grad.addColorStop(0.52, '#F0F5FA');
+  grad.addColorStop(0.66, '#E4EDF5');
+  grad.addColorStop(1.0, '#D2DFEC');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 32, 256);
+
+  return finishTexture(registry, canvas);
+}
+
+/**
+ * Unregistered pill badge texture for short-lived rising "+ SO" / "DEAL CLOSED!" popups.
+ * Caller MUST dispose the returned texture when the popup finishes.
+ */
+export function createPopupBadgeTexture(
+  text: string,
+  bgColor = '#0E8A72',
+): { texture: THREE.CanvasTexture; aspect: number } {
+  const h = 64;
+  const measure = document.createElement('canvas').getContext('2d')!;
+  measure.font = '800 28px "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif';
+  const textW = measure.measureText(text).width;
+  const w = Math.max(150, Math.min(480, Math.ceil(textW + 52)));
+
+  const [canvas, ctx] = makeCanvas(w, h);
+  ctx.clearRect(0, 0, w, h);
+
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+  ctx.beginPath();
+  ctx.roundRect(6, 10, w - 12, h - 14, 26);
+  ctx.fill();
+
+  ctx.fillStyle = bgColor;
+  ctx.beginPath();
+  ctx.roundRect(4, 6, w - 8, h - 14, 26);
+  ctx.fill();
+
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.lineWidth = 3.5;
+  ctx.stroke();
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '800 28px "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, w * 0.5, h * 0.5 - 1);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.needsUpdate = true;
+  return { texture, aspect: w / h };
+}
+
 

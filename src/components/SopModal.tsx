@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { playBlocked, playTap, playWhatsApp } from '../lib/sfx';
 import type { SopProgressState } from '../state/sopState';
 import type { DocKey, SopStationId } from '../world/types';
 
@@ -93,6 +94,13 @@ export function SopModal({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
+
+  // Play blocked warning SFX if player opens Warehouse before Synergix OK
+  useEffect(() => {
+    if (stationId === 'warehouse' && !progress.docs.SYNERGIX_OK) {
+      playBlocked();
+    }
+  }, [progress.docs.SYNERGIX_OK, stationId]);
 
   useEffect(() => {
     if (fabState !== 'running') return;
@@ -198,6 +206,7 @@ export function SopModal({
             style={{ backgroundColor: isLast ? '#2E7D32' : '#FF5E00' }}
             onClick={() => {
               if (!isLast) {
+                playTap();
                 setGiantCardIdx((i) => i + 1);
               } else {
                 onCompleteGiant();
@@ -511,7 +520,10 @@ export function SopModal({
               id="btn-wa-chase"
               type="button"
               className="wa-action-btn"
-              onClick={() => setChaseAttempts((c) => c + 1)}
+              onClick={() => {
+                playWhatsApp();
+                setChaseAttempts((c) => c + 1);
+              }}
             >
               {chaseAttempts === 0
                 ? 'Send Attempt 1: Ops sends e-DO'
@@ -538,7 +550,10 @@ export function SopModal({
                 id="btn-wa-escalate"
                 type="button"
                 className="btn-escalation-outline"
-                onClick={() => setShowEscalation(true)}
+                onClick={() => {
+                  playBlocked();
+                  setShowEscalation(true);
+                }}
               >
                 Still No Reply (Simulate Escalation)
               </button>
@@ -641,6 +656,7 @@ export function SopModal({
   // Step 6 — BLOCKER 3: Incomplete Packet Checklist
   const alreadyInvoiced = progress.step >= 6;
   const toggleDoc = (key: DocKey) => {
+    playTap();
     setPacketError(null);
     setSelectedDocs((prev) => ({ ...prev, [key]: !prev[key] }));
   };
@@ -648,6 +664,7 @@ export function SopModal({
   const handleBundleSubmit = () => {
     const missing = PACKET_DOCS.filter((d) => !selectedDocs[d.key]);
     if (missing.length > 0) {
+      playBlocked();
       setPacketError(
         `Incomplete Document Set! Missing: ${missing.map((m) => m.label).join(', ')}`,
       );

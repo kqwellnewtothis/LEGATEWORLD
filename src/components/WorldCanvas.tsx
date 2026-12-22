@@ -1,10 +1,13 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, type MutableRefObject } from 'react';
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { playTap, unlockAudio } from '../lib/sfx';
 import type { RemotePlayerState } from '../lib/useMultiplayer';
 import {
   isPointLockedByPhase,
   isStationLockedByPhase,
   isZoneIdLockedByPhase,
+  OFFICE_EASTER_EGGS,
   SOP_STATION_LIST,
   SOP_STATIONS,
 } from '../state/sopState';
@@ -19,12 +22,15 @@ import { buildIslands } from '../world/buildIslands';
 import { buildOffice } from '../world/buildOffice';
 import { IsometricCameraController } from '../world/camera';
 import { createMaterialPalette } from '../world/materials';
+import { createSkyDomeTexture } from '../world/textures';
 import type {
   AvatarConfig,
   CameraMode,
+  EasterEggId,
   EmoteSymbol,
   HostCameraPreset,
   HostPhase,
+  LocalPoseSnapshot,
   SopStationId,
   ZoneDef,
   ZoneId,
@@ -48,6 +54,8 @@ export interface WorldCanvasHandle {
   focusCameraPreset: (preset: HostCameraPreset) => void;
   triggerLocalEmote: (emoji: EmoteSymbol) => void;
   triggerRemoteEmote: (playerId: string, emoji: EmoteSymbol) => void;
+  triggerLocalPopup: (text: string, bgColor?: string) => void;
+  triggerEasterEggVisual: (eggId: EasterEggId) => boolean | void;
   walkToStationAndInteract: (stationId: SopStationId) => void;
 }
 
@@ -57,12 +65,15 @@ interface WorldCanvasProps {
   targetStation: SopStationId | null;
   hostPhase: HostPhase;
   remotePlayersRef: MutableRefObject<Map<string, RemotePlayerState>>;
+  localPoseRef: MutableRefObject<LocalPoseSnapshot>;
   presenceVersion: number;
   onZoneChange: (zone: ZoneDef | null) => void;
   onCameraModeChange: (mode: CameraMode) => void;
   onPannedChange: (isPanned: boolean) => void;
   onNearbyStationChange: (station: SopStationId | null) => void;
+  onNearbyEasterEggChange: (egg: EasterEggId | null) => void;
   onInteractStation: (station: SopStationId) => void;
+  onInteractEasterEgg: (egg: EasterEggId) => void;
   onZoneLockedToast: () => void;
   onLocalPositionChange: (x: number, y: number, z: number, rotY: number) => void;
 }
@@ -81,12 +92,15 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
       targetStation,
       hostPhase,
       remotePlayersRef,
+      localPoseRef,
       presenceVersion,
       onZoneChange,
       onCameraModeChange,
       onPannedChange,
       onNearbyStationChange,
+      onNearbyEasterEggChange,
       onInteractStation,
+      onInteractEasterEgg,
       onZoneLockedToast,
       onLocalPositionChange,
     },
@@ -102,6 +116,10 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
 
     const beaconsRef = useRef<Partial<Record<SopStationId, StationBeaconHandle>>>({});
     const ceilingGroupRef = useRef<THREE.Group | null>(null);
+    const easterHooksRef = useRef<{
+      triggerGong?: () => void;
+      toggleToiletDoor?: () => boolean;
+    }>({});
     const barrierRefs = useRef<{
       lobby: THREE.Mesh | null;
       sales: THREE.Mesh | null;
@@ -118,6 +136,7 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
       fpVelZ: number;
       path: Array<[number, number]>;
       pendingInteractStation: SopStationId | null;
+      pendingEasterEgg: EasterEggId | null;
       ring: ReturnType<typeof createDestinationRing> | null;
       avatar: ReturnType<typeof createPlayerAvatar> | null;
     }>({
@@ -128,6 +147,7 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
       fpVelZ: 0,
       path: [],
       pendingInteractStation: null,
+      pendingEasterEgg: null,
       ring: null,
       avatar: null,
     });
@@ -137,7 +157,9 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
       onCameraModeChange,
       onPannedChange,
       onNearbyStationChange,
+      onNearbyEasterEggChange,
       onInteractStation,
+      onInteractEasterEgg,
       onZoneLockedToast,
       onLocalPositionChange,
     });
@@ -146,7 +168,9 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
       onCameraModeChange,
       onPannedChange,
       onNearbyStationChange,
+      onNearbyEasterEggChange,
       onInteractStation,
+      onInteractEasterEgg,
       onZoneLockedToast,
       onLocalPositionChange,
     };
@@ -201,6 +225,7 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
         if (mode === 'first_person') {
           st.path = [];
           st.pendingInteractStation = null;
+          st.pendingEasterEgg = null;
           st.ring?.hide();
           st.avatar?.setVisible(false);
         } else {
@@ -244,6 +269,7 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
         st.fpVelZ = 0;
         st.path = [];
         st.pendingInteractStation = null;
+        st.pendingEasterEgg = null;
         st.ring?.hide();
         st.avatar?.group.position.set(tx, ty, tz);
 
@@ -271,6 +297,18 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
       triggerRemoteEmote: (playerId: string, emoji: EmoteSymbol) => {
         remoteAvatarsMapRef.current.get(playerId)?.spawnEmote(emoji);
       },
+      triggerLocalPopup: (text: string, bgColor?: string) => {
+        stateRef.current.avatar?.spawnPopup(text, bgColor);
+      },
+      triggerEasterEggVisual: (eggId: EasterEggId) => {
+        if (eggId === 'gong') {
+          easterHooksRef.current.triggerGong?.();
+          return;
+        }
+        if (eggId === 'toilet') {
+          return easterHooksRef.current.toggleToiletDoor?.();
+        }
+      },
       walkToStationAndInteract: (stationId: SopStationId) => {
         if (isStationLockedByPhase(hostPhaseRef.current, stationId)) {
           fireLockedToast();
@@ -288,6 +326,7 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
         if (path.length > 0) {
           st.path = path;
           st.pendingInteractStation = stationId;
+          st.pendingEasterEgg = null;
           const [gx, gz] = path[path.length - 1];
           st.ring?.showAt(gx, gz, getFloorHeight(gx, gz));
         }
@@ -306,41 +345,123 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
         antialias: true,
         powerPreference: 'high-performance',
       });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      const gl = renderer.getContext();
+      const debugExt = gl.getExtension('WEBGL_debug_renderer_info');
+      const gpuRenderer = debugExt
+        ? String(gl.getParameter(debugExt.UNMASKED_RENDERER_WEBGL) ?? '')
+        : '';
+      const isSoftwareGpu = /swiftshader|llvmpipe|software|mesa offscreen/i.test(gpuRenderer);
+      renderer.setPixelRatio(
+        isSoftwareGpu ? 0.75 : Math.min(window.devicePixelRatio || 1, 1.75),
+      );
       renderer.setSize(width, height);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.06;
       renderer.shadowMap.enabled = false;
       container.appendChild(renderer.domElement);
 
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0xdce8f2);
-      scene.fog = new THREE.Fog(0xdce8f2, 54, 118);
+      scene.fog = new THREE.Fog(0xe8f0f7, 58, 125);
 
-      // Clean bright daylight illumination (no shadow maps)
-      const hemi = new THREE.HemisphereLight(0xf8fbff, 0xcabca8, 1.18);
+      // Bake procedural RoomEnvironment via PMREMGenerator (zero downloads, zero shadow cost)
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const roomEnv = new RoomEnvironment();
+      const envRT = pmrem.fromScene(roomEnv, 0.04);
+      scene.environment = envRT.texture;
+      scene.environmentIntensity = 0.48;
+      roomEnv.dispose();
+      pmrem.dispose();
+
+      // Tuned bright daylight illumination balanced for ACES + RoomEnvironment (no shadow maps)
+      const hemi = new THREE.HemisphereLight(0xfafcff, 0xcabca8, 0.92);
       scene.add(hemi);
 
-      const keyLight = new THREE.DirectionalLight(0xfff7eb, 1.12);
+      const keyLight = new THREE.DirectionalLight(0xfff6e8, 1.25);
       keyLight.position.set(24, 34, 18);
       scene.add(keyLight);
 
-      const fillLight = new THREE.DirectionalLight(0xd8e9ff, 0.36);
+      const fillLight = new THREE.DirectionalLight(0xd8e9ff, 0.38);
       fillLight.position.set(-22, 18, -16);
       scene.add(fillLight);
 
-      // Subtle architectural backdrop disc underneath diorama
+      // Build world assets
+      const materials = createMaterialPalette();
+
+      // Sunlit vertical gradient sky dome
+      const skyDomeTex = createSkyDomeTexture(materials.registry);
+      const skyDome = new THREE.Mesh(
+        new THREE.SphereGeometry(105, 24, 16),
+        new THREE.MeshBasicMaterial({
+          map: skyDomeTex,
+          side: THREE.BackSide,
+          depthWrite: false,
+          fog: false,
+        }),
+      );
+      skyDome.position.set(-6.5, 0, -3.5);
+      scene.add(skyDome);
+
+      // Subtle architectural backdrop disc underneath floating diorama islands
       const skyBase = new THREE.Mesh(
         new THREE.CircleGeometry(75, 48),
-        new THREE.MeshBasicMaterial({ color: 0xd0dfeb, depthWrite: false }),
+        new THREE.MeshBasicMaterial({ color: 0xd4e2ee, depthWrite: false }),
       );
       skyBase.rotation.x = -Math.PI / 2;
       skyBase.position.set(-6.5, -2.5, -3.5);
       scene.add(skyBase);
 
-      // Build world assets
-      const materials = createMaterialPalette();
+      // 9 lightweight low-poly cloud clusters drifting gently around the exterior islands
+      const cloudGroup = new THREE.Group();
+      cloudGroup.name = 'drifting-clouds';
+      const cloudPuffGeo = new THREE.IcosahedronGeometry(1, 0);
+      const cloudMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        emissive: 0xf4f8fc,
+        emissiveIntensity: 0.25,
+        roughness: 0.96,
+        metalness: 0.0,
+      });
+      const cloudEntries: Array<{ g: THREE.Group; speed: number; minX: number; maxX: number }> = [];
+      const cloudSeeds: Array<[number, number, number, number, number]> = [
+        [-38, 10.5, -26, 1.4, 0.45],
+        [-22, 12.2, -30, 1.15, 0.34],
+        [4, 11.4, -31, 1.5, 0.38],
+        [28, 13.0, -24, 1.35, 0.42],
+        [33, 9.8, 2, 1.1, 0.36],
+        [22, 13.8, 20, 1.55, 0.3],
+        [-4, 11.2, 23, 1.25, 0.44],
+        [-26, 10.2, 21, 1.4, 0.35],
+        [-42, 12.8, 4, 1.2, 0.4],
+      ];
+      for (const [cx, cy, cz, scale, speed] of cloudSeeds) {
+        const cluster = new THREE.Group();
+        cluster.position.set(cx, cy, cz);
+        cluster.scale.setScalar(scale);
+        const offsets: Array<[number, number, number, number]> = [
+          [-1.1, -0.1, 0.1, 0.9],
+          [0, 0.35, 0, 1.25],
+          [1.2, 0.0, -0.15, 0.95],
+          [0.45, -0.12, 0.55, 0.72],
+        ];
+        for (const [ox, oy, oz, ps] of offsets) {
+          const puff = new THREE.Mesh(cloudPuffGeo, cloudMat);
+          puff.position.set(ox, oy, oz);
+          puff.scale.set(ps * 1.3, ps * 0.7, ps);
+          cluster.add(puff);
+        }
+        cloudGroup.add(cluster);
+        cloudEntries.push({ g: cluster, speed, minX: -48, maxX: 42 });
+      }
+      scene.add(cloudGroup);
+
       const office = buildOffice(materials);
       ceilingGroupRef.current = office.ceilingGroup ?? null;
+      easterHooksRef.current = {
+        triggerGong: office.triggerGong,
+        toggleToiletDoor: office.toggleToiletDoor,
+      };
       const islands = buildIslands(materials);
       const avatar = createPlayerAvatar(materials, initialAvatarRef.current);
       const ring = createDestinationRing();
@@ -424,7 +545,16 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
         ring.group,
       );
 
-      const animateHooks = [...office.animate, ...islands.animate];
+      const animateHooks = [
+        ...office.animate,
+        ...islands.animate,
+        (_elapsed: number, dt: number) => {
+          for (const c of cloudEntries) {
+            c.g.position.x += c.speed * dt;
+            if (c.g.position.x > c.maxX) c.g.position.x = c.minX;
+          }
+        },
+      ];
 
       // Camera controller
       const camCtrl = new IsometricCameraController(width, height, isHostMode);
@@ -434,6 +564,7 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
 
       let lastZoneId: ZoneId | null = null;
       let lastNearbyStation: SopStationId | null = null;
+      let lastNearbyEasterEgg: EasterEggId | null = null;
 
       const syncZoneAndProximity = (py: number) => {
         const z = getZoneAt(st.x, st.z);
@@ -456,6 +587,21 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
         if (closest !== lastNearbyStation) {
           lastNearbyStation = closest;
           callbacksRef.current.onNearbyStationChange(closest);
+        }
+
+        let closestEgg: EasterEggId | null = null;
+        let closestEggDist = Infinity;
+        for (const egg of OFFICE_EASTER_EGGS) {
+          if (Math.abs(py - egg.pos[1]) > 0.7) continue;
+          const d = Math.hypot(st.x - egg.pos[0], st.z - egg.pos[2]);
+          if (d <= egg.radius && d < closestEggDist) {
+            closestEggDist = d;
+            closestEgg = egg.id;
+          }
+        }
+        if (closestEgg !== lastNearbyEasterEgg) {
+          lastNearbyEasterEgg = closestEgg;
+          callbacksRef.current.onNearbyEasterEggChange(closestEgg);
         }
       };
       syncZoneAndProximity(startY);
@@ -482,6 +628,23 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
       let lastReportedPanned = false;
       let fpLookPointerId: number | null = null;
 
+      const isFpMovingNow = (): boolean => {
+        if (
+          keys.has('KeyW') ||
+          keys.has('KeyA') ||
+          keys.has('KeyS') ||
+          keys.has('KeyD') ||
+          keys.has('ArrowUp') ||
+          keys.has('ArrowDown') ||
+          keys.has('ArrowLeft') ||
+          keys.has('ArrowRight')
+        ) {
+          return true;
+        }
+        const vjNow = virtualMoveRef.current;
+        return Math.hypot(vjNow.right, vjNow.forward) > 0.08;
+      };
+
       const reportPanned = () => {
         const p = camCtrl.getIsPanned();
         if (p !== lastReportedPanned) {
@@ -491,6 +654,7 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
       };
 
       const onKeyDown = (e: KeyboardEvent) => {
+        unlockAudio();
         if (
           e.target instanceof HTMLInputElement ||
           e.target instanceof HTMLTextAreaElement
@@ -498,13 +662,19 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
           return;
         }
         const code = e.code;
-        if (code === 'KeyE' && lastNearbyStation) {
-          if (isStationLockedByPhase(hostPhaseRef.current, lastNearbyStation)) {
-            fireLockedToast();
-          } else {
-            callbacksRef.current.onInteractStation(lastNearbyStation);
+        if (code === 'KeyE') {
+          if (lastNearbyStation) {
+            if (isStationLockedByPhase(hostPhaseRef.current, lastNearbyStation)) {
+              fireLockedToast();
+            } else {
+              callbacksRef.current.onInteractStation(lastNearbyStation);
+            }
+            return;
           }
-          return;
+          if (lastNearbyEasterEgg) {
+            callbacksRef.current.onInteractEasterEgg(lastNearbyEasterEgg);
+            return;
+          }
         }
         if (
           code === 'KeyW' ||
@@ -519,6 +689,7 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
           keys.add(code);
           st.path = [];
           st.pendingInteractStation = null;
+          st.pendingEasterEgg = null;
           ring.hide();
           if (camCtrl.getMode() === 'overview' && !isHostMode) {
             camCtrl.setMode('isometric');
@@ -536,6 +707,7 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
       };
 
       const onPointerDown = (e: PointerEvent) => {
+        unlockAudio();
         try {
           renderer.domElement.setPointerCapture(e.pointerId);
         } catch {
@@ -574,7 +746,8 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
         rec.y = e.clientY;
 
         if (camCtrl.getMode() === 'first_person') {
-          if (e.pointerId === fpLookPointerId) {
+          // Item 10: Lock screen-swipe look rotation whenever the player is moving
+          if (e.pointerId === fpLookPointerId && !isFpMovingNow()) {
             camCtrl.rotateFirstPerson(rec.x - prevX, rec.y - prevY);
             isDragging = true;
           }
@@ -654,6 +827,18 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
               }
             }
 
+            // Direct tap on an office easter egg landmark
+            let tappedEgg: EasterEggId | null = null;
+            if (!tappedStation) {
+              for (const egg of OFFICE_EASTER_EGGS) {
+                if (Math.abs(hitY - egg.pos[1]) > 0.7) continue;
+                if (Math.hypot(hitPoint.x - egg.pos[0], hitPoint.z - egg.pos[2]) <= 0.92) {
+                  tappedEgg = egg.id;
+                  break;
+                }
+              }
+            }
+
             if (isPointLockedByPhase(phase, hitPoint.x, hitPoint.z)) {
               fireLockedToast();
               return;
@@ -674,8 +859,22 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
                 return;
               }
               st.pendingInteractStation = tappedStation;
+              st.pendingEasterEgg = null;
+            } else if (tappedEgg) {
+              const eMeta = OFFICE_EASTER_EGGS.find((item) => item.id === tappedEgg)!;
+              const pyNow = getFloorHeight(st.x, st.z);
+              if (
+                Math.hypot(st.x - eMeta.pos[0], st.z - eMeta.pos[2]) <= eMeta.radius + 0.2 &&
+                Math.abs(pyNow - eMeta.pos[1]) < 0.7
+              ) {
+                callbacksRef.current.onInteractEasterEgg(tappedEgg);
+                return;
+              }
+              st.pendingEasterEgg = tappedEgg;
+              st.pendingInteractStation = null;
             } else {
               st.pendingInteractStation = null;
+              st.pendingEasterEgg = null;
             }
 
             const path = findPath(st.x, st.z, hitPoint.x, hitPoint.z, phase);
@@ -683,6 +882,7 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
               st.path = path;
               const [gx, gz] = path[path.length - 1];
               ring.showAt(gx, gz, getFloorHeight(gx, gz));
+              playTap();
               if (camCtrl.getMode() === 'overview' && !isHostMode) {
                 camCtrl.setMode('isometric');
                 avatar.setVisible(true);
@@ -731,8 +931,18 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
       let lastTime = performance.now();
       let totalElapsed = 0;
 
+      let lastSoftwareRender = 0;
+
       const tick = (now: number) => {
         rafId = requestAnimationFrame(tick);
+        if (document.hidden) {
+          lastTime = now;
+          return;
+        }
+        if (isSoftwareGpu && now - lastSoftwareRender < 55) {
+          return;
+        }
+        lastSoftwareRender = now;
         const dt = Math.min(0.05, (now - lastTime) * 0.001);
         lastTime = now;
         totalElapsed += dt;
@@ -762,7 +972,12 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
           let targetVx = 0;
           let targetVz = 0;
           if (hasMoveInput) {
-            const [wx, wz] = camCtrl.getFirstPersonWorldDir(moveRight, moveUp);
+            // Item 10: Steer camera smoothly with Left/Right and gently level pitch while walking
+            camCtrl.steerFirstPerson(moveRight, dt);
+            const hasFwd = Math.abs(moveUp) >= 0.1;
+            const forwardInput = hasFwd ? moveUp : Math.abs(moveRight) * 0.45;
+            const strafeInput = hasFwd ? moveRight * 0.2 : moveRight * 0.15;
+            const [wx, wz] = camCtrl.getFirstPersonWorldDir(strafeInput, forwardInput);
             const mag = Math.min(1, Math.hypot(moveRight, moveUp));
             targetVx = wx * FP_SPEED * mag;
             targetVz = wz * FP_SPEED * mag;
@@ -821,6 +1036,10 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
                 if (!isStationLockedByPhase(phase, sid)) {
                   callbacksRef.current.onInteractStation(sid);
                 }
+              } else if (st.pendingEasterEgg) {
+                const eid = st.pendingEasterEgg;
+                st.pendingEasterEgg = null;
+                callbacksRef.current.onInteractEasterEgg(eid);
               }
             }
           } else {
@@ -856,6 +1075,12 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
         }
 
         syncZoneAndProximity(py);
+        localPoseRef.current.x = st.x;
+        localPoseRef.current.y = py;
+        localPoseRef.current.z = st.z;
+        localPoseRef.current.rotY = st.rotY;
+        localPoseRef.current.camYaw = camCtrl.getFirstPersonYaw();
+
         callbacksRef.current.onLocalPositionChange(st.x, py, st.z, st.rotY);
         camCtrl.update(st.x, st.z, dt, py);
         renderer.render(scene, camCtrl.camera);
@@ -882,6 +1107,9 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
         remoteAvatars.clear();
         avatar.dispose();
         ring.dispose();
+
+        scene.environment = null;
+        envRT.dispose();
 
         // Thorough unmount disposal of unique geometries & custom materials
         const disposedGeos = new Set<THREE.BufferGeometry>();

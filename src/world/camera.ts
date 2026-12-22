@@ -162,6 +162,22 @@ export class IsometricCameraController {
     return this.currentYaw + Math.PI;
   }
 
+  public getFirstPersonYaw(): number {
+    return this.currentYaw;
+  }
+
+  /** Smoothly steers camera yaw when walking left/right and eases vertical pitch toward horizon */
+  public steerFirstPerson(turnRight: number, dt: number): void {
+    if (Math.abs(turnRight) > 0.05) {
+      this.targetYaw -= turnRight * 1.7 * dt;
+    }
+    this.targetPitch = THREE.MathUtils.lerp(
+      this.targetPitch,
+      -0.04,
+      1 - Math.exp(-3.5 * dt),
+    );
+  }
+
   /** Projects first-person D-pad/WASD input into normalized world XZ direction */
   public getFirstPersonWorldDir(strafeRight: number, forward: number): [number, number] {
     const fx = -Math.sin(this.currentYaw);

@@ -5,6 +5,15 @@ import { HudOverlay } from './components/HudOverlay';
 import { ReceiptModal } from './components/ReceiptModal';
 import { SopModal } from './components/SopModal';
 import { WorldCanvas, type WorldCanvasHandle } from './components/WorldCanvas';
+import {
+  isSfxMuted,
+  playBlocked,
+  playGong,
+  playReceipt,
+  playSuccess,
+  playTap,
+  toggleSfxMuted,
+} from './lib/sfx';
 import { useMultiplayer } from './lib/useMultiplayer';
 import {
   getNextTargetStation,
@@ -12,19 +21,23 @@ import {
   loadSopProgress,
   resetSopProgress,
   saveSopProgress,
+  SOP_STATIONS,
   type SopProgressState,
 } from './state/sopState';
 import { DEFAULT_AVATAR_CONFIG } from './world/buildAvatar';
 import type {
   AvatarConfig,
   CameraMode,
+  EasterEggId,
   EmoteSymbol,
   HostCameraPreset,
   HostPhase,
+  LocalPoseSnapshot,
   SopStationId,
   ZoneDef,
   ZoneId,
 } from './world/types';
+import { PLAYER_SPAWN } from './world/zones';
 
 const STORAGE_KEY = 'legate_sop_avatar_v1';
 const HOST_SESSION_KEY = 'legate_host_unlocked';
@@ -64,6 +77,13 @@ function loadHostUnlocked(): boolean {
 export function App() {
   const canvasRef = useRef<WorldCanvasHandle | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const localPoseRef = useRef<LocalPoseSnapshot>({
+    x: PLAYER_SPAWN[0],
+    y: 0,
+    z: PLAYER_SPAWN[1],
+    rotY: Math.PI * 0.5,
+    camYaw: Math.PI * 1.5,
+  });
   const initialAvatarState = useMemo(() => loadSavedAvatar(), []);
 
   const isHostMode = useMemo(() => {
@@ -85,8 +105,10 @@ export function App() {
   );
   const [sopProgress, setSopProgress] = useState<SopProgressState>(() => loadSopProgress());
   const [nearbyStation, setNearbyStation] = useState<SopStationId | null>(null);
+  const [nearbyEasterEgg, setNearbyEasterEgg] = useState<EasterEggId | null>(null);
   const [activeStationModal, setActiveStationModal] = useState<SopStationId | null>(null);
   const [receiptOpen, setReceiptOpen] = useState(false);
+  const [sfxMuted, setSfxMuted] = useState<boolean>(() => isSfxMuted());
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isHostUnlocked, setIsHostUnlocked] = useState<boolean>(() =>
     isHostMode ? loadHostUnlocked() : false,
@@ -108,10 +130,11 @@ export function App() {
     toastTimerRef.current = window.setTimeout(() => {
       setToastMessage(null);
       toastTimerRef.current = null;
-    }, 2600);
+    }, 2800);
   }, []);
 
   const handleZoneLockedToast = useCallback(() => {
+    playBlocked();
     showToast('🔒 Wait for the presenter to unlock this zone!');
   }, [showToast]);
 
@@ -146,6 +169,8 @@ export function App() {
 
   const handleCompleteGiant = useCallback(() => {
     commitProgress((prev) => ({ ...prev, giantCompleted: true }));
+    playSuccess();
+    canvasRef.current?.triggerLocalPopup('✓ Act 1 Done!', '#2E7D32');
     showToast('Act 1 done! Head to Step 1: Sales Counter.');
   }, [commitProgress, showToast]);
 
@@ -155,6 +180,8 @@ export function App() {
       step: Math.max(prev.step, 1),
       docs: { ...prev.docs, SO: true, DRAWINGS: true },
     }));
+    playSuccess();
+    canvasRef.current?.triggerLocalPopup('+ SO + Drawings', '#FB8C00');
     showToast('Collected SO + Drawings! Head upstairs to Operations.');
   }, [commitProgress, showToast]);
 
@@ -163,6 +190,8 @@ export function App() {
       ...prev,
       step: Math.max(prev.step, 2),
     }));
+    playSuccess();
+    canvasRef.current?.triggerLocalPopup('+ SO Printed', '#FB8C00');
     showToast('SO Packet printed! Head to Accounts & HR.');
   }, [commitProgress, showToast]);
 
@@ -172,6 +201,8 @@ export function App() {
       step: Math.max(prev.step, 3),
       docs: { ...prev.docs, SYNERGIX_OK: true },
     }));
+    playSuccess();
+    canvasRef.current?.triggerLocalPopup('+ Synergix OK', '#0E8A72');
     showToast('Synergix OK! Warehouse gate unlocked.');
   }, [commitProgress, showToast]);
 
@@ -181,6 +212,8 @@ export function App() {
       step: Math.max(prev.step, 4),
       docs: { ...prev.docs, WO: true },
     }));
+    playSuccess();
+    canvasRef.current?.triggerLocalPopup('+ WO + e-DO', '#D97706');
     showToast('Finished Goods & e-DO ready! Head to Reno Jobsite.');
   }, [commitProgress, showToast]);
 
@@ -190,6 +223,8 @@ export function App() {
       step: Math.max(prev.step, 5),
       docs: { ...prev.docs, SIGNED_EDO: true },
     }));
+    playSuccess();
+    canvasRef.current?.triggerLocalPopup('+ Signed e-DO', '#25D366');
     showToast('Signed e-DO collected! Return to Accounts & HR.');
   }, [commitProgress, showToast]);
 
@@ -200,11 +235,14 @@ export function App() {
       docs: { ...prev.docs, INVOICE: true },
       completedAt: prev.completedAt ?? new Date().toISOString(),
     }));
+    playReceipt();
+    canvasRef.current?.triggerLocalPopup('+ Invoice! 🧾', '#0E8A72');
     setActiveStationModal(null);
     setReceiptOpen(true);
   }, [commitProgress]);
 
   const handleResetSop = useCallback(() => {
+    playTap();
     setSopProgress(resetSopProgress());
     setActiveStationModal(null);
     setReceiptOpen(false);
@@ -217,24 +255,69 @@ export function App() {
         handleZoneLockedToast();
         return;
       }
+      playTap();
       setActiveStationModal(stationId);
     },
     [handleZoneLockedToast, isHostMode, mp.hostPhase],
   );
 
+  const handleInteractEasterEgg = useCallback(
+    (eggId: EasterEggId) => {
+      if (eggId === 'gong') {
+        playGong();
+        canvasRef.current?.triggerEasterEggVisual('gong');
+        canvasRef.current?.triggerLocalPopup('🔔 DEAL CLOSED!', '#FF5E00');
+        showToast('🔔 Deal Closed! Ring the Sales Gong!');
+      } else if (eggId === 'fridge') {
+        playTap();
+        showToast('🧊 Gentle Reminder: Label your food — max 1 week in fridge!');
+      } else if (eggId === 'toilet') {
+        playTap();
+        const isVacant = canvasRef.current?.triggerEasterEggVisual('toilet');
+        if (isVacant === false) {
+          showToast('🚪 Toilet is OCCUPIED — knock first lah!');
+        } else {
+          showToast('🚪 Toilet is VACANT — all clear!');
+        }
+      }
+    },
+    [showToast],
+  );
+
+  const handleWalkToTarget = useCallback(() => {
+    if (!targetStation) return;
+    playTap();
+    if (cameraMode === 'first_person') {
+      const meta = SOP_STATIONS[targetStation];
+      showToast(`Follow the compass arrow toward ${meta.label}!`);
+      return;
+    }
+    canvasRef.current?.walkToStationAndInteract(targetStation);
+  }, [cameraMode, showToast, targetStation]);
+
+  const handleToggleMute = useCallback(() => {
+    const nextMuted = toggleSfxMuted();
+    setSfxMuted(nextMuted);
+    showToast(nextMuted ? '🔇 Sound effects muted' : '🔊 Sound effects on');
+  }, [showToast]);
+
   const handleSetCameraMode = useCallback((mode: CameraMode) => {
+    playTap();
     canvasRef.current?.setCameraMode(mode);
   }, []);
 
   const handleRecenter = useCallback(() => {
+    playTap();
     canvasRef.current?.recenter();
   }, []);
 
   const handleJumpToZone = useCallback((zoneId: ZoneId) => {
+    playTap();
     canvasRef.current?.jumpToZone(zoneId);
   }, []);
 
   const handleSaveAvatar = useCallback((nextConfig: AvatarConfig) => {
+    playSuccess();
     setAvatarConfig(nextConfig);
     setIsFirstVisit(false);
     setCustomizeOpen(false);
@@ -252,6 +335,7 @@ export function App() {
 
   const handleSendEmote = useCallback(
     (emoji: EmoteSymbol) => {
+      playTap();
       canvasRef.current?.triggerLocalEmote(emoji);
       mp.sendEmote(emoji);
     },
@@ -288,12 +372,15 @@ export function App() {
         targetStation={targetStation}
         hostPhase={mp.hostPhase}
         remotePlayersRef={mp.remotePlayersRef}
+        localPoseRef={localPoseRef}
         presenceVersion={mp.presenceVersion}
         onZoneChange={setCurrentZone}
         onCameraModeChange={setCameraMode}
         onPannedChange={setIsPanned}
         onNearbyStationChange={setNearbyStation}
+        onNearbyEasterEggChange={setNearbyEasterEgg}
         onInteractStation={handleInteractStation}
+        onInteractEasterEgg={handleInteractEasterEgg}
         onZoneLockedToast={handleZoneLockedToast}
         onLocalPositionChange={mp.sendPosition}
       />
@@ -305,17 +392,25 @@ export function App() {
         isHostMode={isHostMode}
         avatarConfig={avatarConfig}
         sopProgress={sopProgress}
+        targetStation={targetStation}
         hostPhase={mp.hostPhase}
         nearbyStation={nearbyStation}
+        nearbyEasterEgg={nearbyEasterEgg}
         onlineCount={mp.onlineCount}
         isMultiplayerLive={mp.isMultiplayerLive}
+        sfxMuted={sfxMuted}
         toastMessage={toastMessage}
+        localPoseRef={localPoseRef}
+        remotePlayersRef={mp.remotePlayersRef}
         onSetCameraMode={handleSetCameraMode}
         onRecenter={handleRecenter}
         onJumpToZone={handleJumpToZone}
         onOpenCustomize={() => setCustomizeOpen(true)}
         onVirtualMove={handleVirtualMove}
         onInteractStation={handleInteractStation}
+        onInteractEasterEgg={handleInteractEasterEgg}
+        onWalkToTarget={handleWalkToTarget}
+        onToggleMute={handleToggleMute}
         onOpenReceipt={() => setReceiptOpen(true)}
         onResetSop={handleResetSop}
         onSendEmote={handleSendEmote}

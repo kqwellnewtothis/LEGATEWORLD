@@ -5,6 +5,7 @@ import {
   createFloorDecalTexture,
   createLabelSpriteTexture,
   createNametagTexture,
+  createPopupBadgeTexture,
   createTargetChipTexture,
 } from './textures';
 import type {
@@ -24,10 +25,13 @@ export const DEFAULT_AVATAR_CONFIG: AvatarConfig = {
 interface ActiveEmote {
   sprite: THREE.Sprite;
   mat: THREE.SpriteMaterial;
+  ownedTex?: THREE.CanvasTexture;
   age: number;
   duration: number;
   baseY: number;
   driftX: number;
+  baseScaleX: number;
+  baseScaleY: number;
 }
 
 const emoteTexCache = new WeakMap<MaterialPalette, Map<string, THREE.CanvasTexture>>();
@@ -56,6 +60,7 @@ export interface PlayerAvatarHandle {
   applyConfig: (config: AvatarConfig) => void;
   setVisible: (visible: boolean) => void;
   spawnEmote: (emoji: EmoteSymbol) => void;
+  spawnPopup: (text: string, bgColor?: string) => void;
   updateEmotes: (dt: number) => void;
   dispose: () => void;
 }
@@ -270,7 +275,7 @@ export function createAvatar(
 
   // Hair styling
   const hairMat = options?.hairColor
-    ? new THREE.MeshLambertMaterial({ color: options.hairColor })
+    ? new THREE.MeshStandardMaterial({ color: options.hairColor, roughness: 0.68, metalness: 0.04 })
     : materials.hairDark;
   if (options?.hairColor) ownedDisposables.push(hairMat);
 
@@ -412,8 +417,13 @@ export function createPlayerAvatar(
 
   rebuild(initialConfig);
 
-  const spawnEmote = (emoji: EmoteSymbol) => {
-    const tex = getCachedEmoteTexture(materials, emoji);
+  const spawnFloatingSprite = (
+    tex: THREE.CanvasTexture,
+    baseScaleX: number,
+    baseScaleY: number,
+    duration: number,
+    ownedTex?: THREE.CanvasTexture,
+  ) => {
     const mat = new THREE.SpriteMaterial({
       map: tex,
       transparent: true,
@@ -422,7 +432,7 @@ export function createPlayerAvatar(
     });
     const sprite = new THREE.Sprite(mat);
     const baseY = (currentBuild?.headTopY ?? 1.54) + 0.62;
-    const driftX = (Math.random() - 0.5) * 0.28;
+    const driftX = (Math.random() - 0.5) * 0.24;
     sprite.position.set(driftX * 0.25, baseY, 0);
     sprite.scale.set(0.01, 0.01, 1);
     sprite.renderOrder = 32;
@@ -430,17 +440,32 @@ export function createPlayerAvatar(
     activeEmotes.push({
       sprite,
       mat,
+      ownedTex,
       age: 0,
-      duration: 1.85,
+      duration,
       baseY,
       driftX,
+      baseScaleX,
+      baseScaleY,
     });
-    // Cap stacked emotes so spam cannot hurt mobile FPS
-    while (activeEmotes.length > 4) {
+    // Cap stacked emotes/popups so spam cannot hurt mobile FPS
+    while (activeEmotes.length > 5) {
       const oldest = activeEmotes.shift()!;
       rootGroup.remove(oldest.sprite);
       oldest.mat.dispose();
+      oldest.ownedTex?.dispose();
     }
+  };
+
+  const spawnEmote = (emoji: EmoteSymbol) => {
+    const tex = getCachedEmoteTexture(materials, emoji);
+    spawnFloatingSprite(tex, 0.68, 0.68, 1.85);
+  };
+
+  const spawnPopup = (text: string, bgColor = '#0E8A72') => {
+    const { texture, aspect } = createPopupBadgeTexture(text, bgColor);
+    const h = 0.48;
+    spawnFloatingSprite(texture, h * aspect, h, 2.15, texture);
   };
 
   const updateEmotes = (dt: number) => {
@@ -451,15 +476,15 @@ export function createPlayerAvatar(
       if (t >= 1) {
         rootGroup.remove(em.sprite);
         em.mat.dispose();
+        em.ownedTex?.dispose();
         activeEmotes.splice(i, 1);
         continue;
       }
-      // Pop-in scale then gentle settle
-      const scale = t < 0.14 ? 0.1 + (t / 0.14) * 0.58 : 0.68 - Math.max(0, t - 0.6) * 0.22;
-      em.sprite.scale.set(scale, scale, 1);
-      em.sprite.position.y = em.baseY + t * 1.15;
+      const mult = t < 0.14 ? 0.15 + (t / 0.14) * 0.85 : 1 - Math.max(0, t - 0.62) * 0.28;
+      em.sprite.scale.set(em.baseScaleX * mult, em.baseScaleY * mult, 1);
+      em.sprite.position.y = em.baseY + t * 1.18;
       em.sprite.position.x = em.driftX * t;
-      em.mat.opacity = t > 0.62 ? (1 - t) / 0.38 : 1;
+      em.mat.opacity = t > 0.64 ? (1 - t) / 0.36 : 1;
     }
   };
 
@@ -478,12 +503,14 @@ export function createPlayerAvatar(
       rootGroup.visible = visible;
     },
     spawnEmote,
+    spawnPopup,
     updateEmotes,
     dispose: () => {
       disposeCurrent();
       for (const em of activeEmotes) {
         rootGroup.remove(em.sprite);
         em.mat.dispose();
+        em.ownedTex?.dispose();
       }
       activeEmotes.length = 0;
     },

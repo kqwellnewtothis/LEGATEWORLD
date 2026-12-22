@@ -7,6 +7,7 @@ import {
 } from './buildAvatar';
 import {
   addBox,
+  addContactShadow,
   addDeskSurface,
   addDioramaPlinth,
   addMonitor,
@@ -40,6 +41,8 @@ export interface BuiltWorldPart {
   animate: AnimatedHook[];
   beacons: Partial<Record<SopStationId, StationBeaconHandle>>;
   ceilingGroup?: THREE.Group;
+  triggerGong?: () => void;
+  toggleToiletDoor?: () => boolean;
 }
 
 export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
@@ -59,23 +62,35 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   const orangeDecalMat = new THREE.MeshBasicMaterial({
     map: createLegateOrangeDecalTexture(materials.registry),
   });
-  const lyrecoMat = new THREE.MeshLambertMaterial({
+  const lyrecoMat = new THREE.MeshStandardMaterial({
     map: createLyrecoBoxTexture(materials.registry),
+    roughness: 0.72,
+    metalness: 0.02,
   });
-  const shipArtMat = new THREE.MeshLambertMaterial({
+  const shipArtMat = new THREE.MeshStandardMaterial({
     map: createShipPaintingTexture(materials.registry),
+    roughness: 0.65,
+    metalness: 0.03,
   });
-  const pinboardMat = new THREE.MeshLambertMaterial({
+  const pinboardMat = new THREE.MeshStandardMaterial({
     map: createCertificatePinboardTexture(materials.registry),
+    roughness: 0.72,
+    metalness: 0.02,
   });
-  const eagleArtMat = new THREE.MeshLambertMaterial({
+  const eagleArtMat = new THREE.MeshStandardMaterial({
     map: createEagleSunsetTexture(materials.registry),
+    roughness: 0.62,
+    metalness: 0.03,
   });
-  const petraArtMat = new THREE.MeshLambertMaterial({
+  const petraArtMat = new THREE.MeshStandardMaterial({
     map: createPetraArtworkTexture(materials.registry),
+    roughness: 0.65,
+    metalness: 0.03,
   });
-  const calligraphyMat = new THREE.MeshLambertMaterial({
+  const calligraphyMat = new THREE.MeshStandardMaterial({
     map: createCalligraphyTexture(materials.registry),
+    roughness: 0.75,
+    metalness: 0.02,
   });
   const reminderMat = new THREE.MeshBasicMaterial({
     map: createGentleReminderTexture(materials.registry),
@@ -86,7 +101,7 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   });
 
   // ------------------------------------------------------------------
-  // BASE DIORAMA PLINTH & FLOOR ZONES (y = 0.00, overlays y = 0.008)
+  // BASE DIORAMA PLINTH & FLOOR ZONES (y = 0.00, overlays y = 0.004)
   // ------------------------------------------------------------------
   addDioramaPlinth(group, materials, 0.0, 11.5, -15.0, 0.0, materials.vinylFloor, 0.72);
 
@@ -99,7 +114,7 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   ) => {
     const plane = new THREE.Mesh(new THREE.PlaneGeometry(maxX - minX, maxZ - minZ), mat);
     plane.rotation.x = -Math.PI / 2;
-    plane.position.set((minX + maxX) * 0.5, 0.008, (minZ + maxZ) * 0.5);
+    plane.position.set((minX + maxX) * 0.5, 0.004, (minZ + maxZ) * 0.5);
     group.add(plane);
   };
   // Accounts & HR
@@ -110,6 +125,11 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   addFloorOverlay(7.37, 11.5, -10.75, -7.55, materials.darkFloor);
   // Pantry & Toilet tile floor (under corridor & mezzanine stair edge)
   addFloorOverlay(0.0, 3.7, -15.0, -10.5, materials.pantryTileFloor);
+
+  // Subtle wall-base ambient occlusion strips along interior perimeter walls
+  addContactShadow(group, materials, 0.85, -3.6, 0.14, 7.0, 0.006);
+  addContactShadow(group, materials, 6.26, -1.9, 0.18, 3.7, 0.006);
+  addContactShadow(group, materials, 5.55, -10.64, 3.4, 0.16, 0.006);
 
   // Orange safety step strip at bottom of relocated black metal staircase
   addBox(
@@ -238,22 +258,40 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   addBox(gongStand, 0.045, 1.48, 0.045, materials.blackMetal, 0, 0.74, -0.26);
   addBox(gongStand, 0.045, 1.48, 0.045, materials.blackMetal, 0, 0.74, 0.26);
   addBox(gongStand, 0.06, 0.05, 0.64, materials.blackMetal, 0, 1.46, 0);
-  // Thin hanging cords
-  addBox(gongStand, 0.015, 0.34, 0.015, materials.blackMetal, 0, 1.28, -0.1);
-  addBox(gongStand, 0.015, 0.34, 0.015, materials.blackMetal, 0, 1.28, 0.1);
+  // Pendulum swing pivot anchored at top crossbar
+  const gongSwing = new THREE.Group();
+  gongSwing.position.set(0, 1.45, 0);
+  addBox(gongSwing, 0.015, 0.34, 0.015, materials.blackMetal, 0, -0.17, -0.1);
+  addBox(gongSwing, 0.015, 0.34, 0.015, materials.blackMetal, 0, -0.17, 0.1);
   const gongDisc = new THREE.Mesh(
     new THREE.CylinderGeometry(0.22, 0.22, 0.032, 18),
     materials.gold,
   );
   gongDisc.rotation.z = Math.PI / 2;
-  gongDisc.position.set(0, 0.96, 0);
+  gongDisc.position.set(0, -0.49, 0);
   const bossGeo = new THREE.SphereGeometry(0.055, 8, 6);
   const bossE = new THREE.Mesh(bossGeo, materials.gold);
-  bossE.position.set(0.016, 0.96, 0);
+  bossE.position.set(0.016, -0.49, 0);
   const bossW = new THREE.Mesh(bossGeo, materials.gold);
-  bossW.position.set(-0.016, 0.96, 0);
-  gongStand.add(gongDisc, bossE, bossW);
+  bossW.position.set(-0.016, -0.49, 0);
+  gongSwing.add(gongDisc, bossE, bossW);
+  gongStand.add(gongSwing);
   group.add(gongStand);
+
+  let gongTimer = -1;
+  const triggerGong = () => {
+    gongTimer = 0;
+  };
+  animate.push((_elapsed, dt) => {
+    if (gongTimer < 0) return;
+    gongTimer += dt;
+    if (gongTimer > 2.2) {
+      gongSwing.rotation.z = 0;
+      gongTimer = -1;
+      return;
+    }
+    gongSwing.rotation.z = Math.sin(gongTimer * 18) * 0.34 * Math.exp(-gongTimer * 2.1);
+  });
 
   // Standing Brass Sales Bell right beside the gong
   const bellStand = new THREE.Group();
@@ -303,6 +341,7 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   addBox(group, 0.26, 0.24, 0.34, materials.cardboard, 3.6, 0.86, -1.25);
 
   // White photocopier, black shelf & Lyreco stack parked DIRECTLY against Accounts & HR orange wall
+  addContactShadow(group, materials, 5.88, -1.35, 0.72, 2.2);
   addBox(group, 0.6, 0.92, 0.56, materials.whiteLocker, 5.88, 0.46, -2.05);
   addBox(group, 0.56, 0.12, 0.52, materials.slateSide, 5.88, 0.98, -2.05);
   addBox(group, 0.46, 0.08, 0.38, materials.whiteFurniture, 5.88, 1.08, -2.05);
@@ -333,6 +372,7 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   // Flush along staircase X line (2.94..3.54, Z: -7.95..-9.05), open shelves facing West (-X) corridor!
   const cabX = 3.24;
   const cabZ = -8.5;
+  addContactShadow(group, materials, cabX, cabZ, 0.62, 1.12);
   addBox(group, 0.04, 2.15, 1.1, materials.blackMetal, 3.52, 1.075, cabZ); // East solid back panel
   addBox(group, 0.6, 2.15, 0.04, materials.blackMetal, cabX, 1.075, -7.97); // South side panel
   addBox(group, 0.6, 2.15, 0.04, materials.blackMetal, cabX, 1.075, -9.03); // North side panel
@@ -348,6 +388,7 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   addBox(group, 0.24, 0.26, 0.3, materials.slateSide, cabX - 0.06, 1.24, cabZ - 0.1);
 
   // Central Workspace South: low dark-wood & black credenza shifted slightly East
+  addContactShadow(group, materials, 5.62, -5.05, 1.54, 0.56);
   addBox(group, 1.48, 0.6, 0.5, materials.mediumWood, 5.62, 0.34, -5.05);
   addBox(group, 1.54, 0.05, 0.56, materials.darkDesk, 5.62, 0.66, -5.05);
   addBox(group, 1.4, 0.04, 0.42, materials.skirtingDark, 5.62, 0.02, -5.05);
@@ -382,6 +423,7 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   addBox(group, 0.26, 0.24, 0.26, materials.cardboard, 5.44, 0.86, -6.54);
 
   // Neat low wooden cabinet + Wi-Fi router under the 3 red CNY knots, plus grey & pink stools
+  addContactShadow(group, materials, 5.15, -10.48, 0.94, 0.44);
   addBox(group, 0.9, 0.76, 0.4, materials.mediumWood, 5.15, 0.38, -10.48);
   addBox(group, 0.94, 0.04, 0.44, materials.darkDesk, 5.15, 0.78, -10.48);
   addBox(group, 0.03, 0.2, 0.02, materials.blackMetal, 5.05, 0.5, -10.27);
@@ -551,6 +593,7 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   }
 
   // 3 Wooden Cabinets lined along West interior wall (X = 3.96, North of stair landing)
+  addContactShadow(opsMezz, materials, 3.96, -13.42, 0.42, 3.2);
   for (const cz of [-12.35, -13.45, -14.5]) {
     addBox(opsMezz, 0.38, 1.22, 1.02, materials.mediumWood, 3.96, 0.61, cz);
     addBox(opsMezz, 0.4, 0.04, 1.04, materials.darkDesk, 3.96, 1.23, cz);
@@ -609,6 +652,7 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   opsMezz.add(opsNpc);
 
   // Highlighted SO Printer / Dispatch Desk (SOP Step 2)
+  addContactShadow(opsMezz, materials, 5.42, -11.1, 0.64, 0.5);
   addBox(opsMezz, 0.62, 0.68, 0.48, materials.whiteLocker, 5.42, 0.34, -11.1);
   addBox(opsMezz, 0.48, 0.24, 0.38, materials.blackMetal, 5.42, 0.8, -11.1);
   addBox(opsMezz, 0.32, 0.04, 0.26, materials.whiteFurniture, 5.42, 0.94, -11.0);
@@ -661,6 +705,7 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   group.add(accNpc);
 
   // 4 tall black-and-wood glass cabinets lined flush along WEST interior wall (facing East +X)
+  addContactShadow(group, materials, 6.62, -1.32, 0.44, 2.3);
   for (let i = 0; i < 4; i++) {
     const cz = -0.48 - i * 0.56;
     addBox(group, 0.34, 2.05, 0.54, materials.blackMetal, 6.58, 1.025, cz);
@@ -671,6 +716,7 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   }
 
   // Grey 4-drawer filing cabinet + orange cart + lime stool in NW inside corner (North doorway clear!)
+  addContactShadow(group, materials, 6.66, -2.82, 0.5, 0.52);
   addBox(group, 0.46, 1.24, 0.48, materials.greyStool, 6.66, 0.62, -2.82);
   for (let d = 0; d < 4; d++) {
     addBox(group, 0.04, 0.04, 0.18, materials.chrome, 6.9, 0.24 + d * 0.29, -2.82);
@@ -728,6 +774,7 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   addOfficeChair(group, materials, 8.78, -5.66, Math.PI / 2, materials.orangeAccent, true);
   addOfficeChair(group, materials, 8.78, -6.5, Math.PI / 2, materials.orangeAccent, true);
   // Low East-wall shelving behind Lady Boss executive chair (keeps SE isometric view open)
+  addContactShadow(group, materials, 11.2, -6.1, 0.42, 2.3);
   addBox(group, 0.36, 0.92, 2.3, materials.blackMetal, 11.2, 0.46, -6.1);
   addBox(group, 0.04, 0.82, 0.72, materials.mediumWood, 11.01, 0.46, -5.35);
   addBox(group, 0.04, 0.82, 0.72, materials.mediumWood, 11.01, 0.46, -6.85);
@@ -755,6 +802,7 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   addOfficeChair(group, materials, 8.6, -8.7, Math.PI / 2, materials.brownLeather, true);
   addOfficeChair(group, materials, 8.6, -9.6, Math.PI / 2, materials.brownLeather, true);
   // Low East-wall shelving behind Boss executive chair (keeps SE isometric view open)
+  addContactShadow(group, materials, 11.2, -9.15, 0.42, 2.5);
   addBox(group, 0.38, 0.96, 2.5, materials.blackMetal, 11.2, 0.48, -9.15);
   addBox(group, 0.4, 0.05, 2.4, materials.mediumWood, 11.2, 0.96, -9.15);
   addBox(group, 0.025, 0.16, 0.025, materials.chrome, 11.0, 0.62, -8.45);
@@ -778,6 +826,7 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   addWallFrame(group, 1.18, 0.74, materials.gold, shipArtMat, 0.1, 1.68, -8.85, Math.PI / 2);
 
   // Tea Room seating nestled cleanly inside the deep X = 0.00 indentation (Z: -7.55..-10.38)
+  addContactShadow(group, materials, 0.4, -7.85, 0.62, 0.6);
   addBox(group, 0.56, 0.36, 0.54, materials.blackMetal, 0.4, 0.25, -7.85);
   addBox(group, 0.56, 0.62, 0.14, materials.blackMetal, 0.4, 0.48, -7.61); // backrest on South edge facing North
   addBox(group, 0.1, 0.48, 0.48, materials.blackMetal, 0.14, 0.36, -7.85); // West arm
@@ -791,6 +840,7 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   group.add(jug, jugNeck);
 
   // Black slatted tea-brewing table rotated 90° (long axis E-W across from armchair)
+  addContactShadow(group, materials, 0.52, -8.82, 0.92, 0.58);
   addBox(group, 0.88, 0.06, 0.54, materials.blackMetal, 0.52, 0.66, -8.82);
   for (const lx of [0.14, 0.9]) {
     addBox(group, 0.05, 0.64, 0.5, materials.blackMetal, lx, 0.32, -8.82);
@@ -800,10 +850,12 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   kettle.position.set(0.68, 0.82, -8.82);
   group.add(kettle);
 
+  addContactShadow(group, materials, 0.65, -10.18, 1.0, 0.4);
   addBox(group, 0.64, 1.32, 0.34, materials.whiteFurniture, 0.4, 0.66, -10.18);
   addBox(group, 0.42, 1.62, 0.36, materials.darkDesk, 0.94, 0.81, -10.18);
 
   // 6×3 Black-and-White Locker Bank back-to-back with Tea Room partition facing grey toilet door (-Z)!
+  addContactShadow(group, materials, 0.98, -10.79, 1.82, 0.46);
   addBox(group, 1.8, 1.56, 0.42, materials.blackMetal, 0.98, 0.78, -10.79);
   const lockerDoorGeo = new THREE.BoxGeometry(0.26, 0.44, 0.03);
   const lockerHandleGeo = new THREE.BoxGeometry(0.03, 0.09, 0.02);
@@ -848,6 +900,22 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   wcDoor.rotation.y = 0.72;
   addBox(wcDoor, 0.8, 1.98, 0.05, materials.greyDoor, 0.4, 0.99, 0);
   group.add(wcDoor);
+  let toiletVacant = true;
+  let toiletTargetAngle = 0.72;
+  const toggleToiletDoor = (): boolean => {
+    toiletVacant = !toiletVacant;
+    toiletTargetAngle = toiletVacant ? 0.72 : 0.12;
+    return toiletVacant;
+  };
+  animate.push((_elapsed, dt) => {
+    if (Math.abs(wcDoor.rotation.y - toiletTargetAngle) > 0.004) {
+      wcDoor.rotation.y = THREE.MathUtils.lerp(
+        wcDoor.rotation.y,
+        toiletTargetAngle,
+        1 - Math.exp(-8 * dt),
+      );
+    }
+  });
   // Green VACANT door hanger sign
   const vacantSign = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.4), vacantMat);
   vacantSign.position.set(1.76, 1.25, -12.56);
@@ -858,6 +926,7 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
 
   // PANTRY (X: 1.88..3.70, Z: -11.75..-15.00)
   // Black Toshiba fridge directly behind relocated staircase along right Pantry wall
+  addContactShadow(group, materials, 3.32, -12.14, 0.66, 0.72);
   addBox(group, 0.64, 1.82, 0.7, materials.blackMetal, 3.32, 0.91, -12.14);
   const reminderWest = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.36), reminderMat);
   reminderWest.rotation.y = -Math.PI / 2;
@@ -867,10 +936,12 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   group.add(reminderWest, reminderSouth);
 
   // White Happie water dispenser against Toilet East wall
+  addContactShadow(group, materials, 2.04, -13.05, 0.36, 0.38);
   addBox(group, 0.3, 1.12, 0.34, materials.whiteFurniture, 2.04, 0.56, -13.05);
   addBox(group, 0.04, 0.14, 0.26, materials.blackMetal, 2.2, 0.88, -13.05);
 
   // Wood lower pantry cabinets, countertop, microwave, air fryer & upper light-beige cabinets
+  addContactShadow(group, materials, 3.35, -13.75, 0.62, 2.26);
   addBox(group, 0.58, 0.86, 2.24, materials.mediumWood, 3.35, 0.43, -13.75);
   addBox(group, 0.62, 0.05, 2.28, materials.whiteFurniture, 3.35, 0.88, -13.75);
   addBox(group, 0.36, 0.26, 0.46, materials.blackMetal, 3.35, 1.03, -13.28); // microwave
@@ -1123,5 +1194,5 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   addBox(ceilingGroup, 0.14, 0.024, 0.48, materials.skirtingDark, 4.55, centralDuctY - 0.16, -5.7);
   addBox(ceilingGroup, 0.14, 0.024, 0.48, materials.skirtingDark, 4.55, centralDuctY - 0.16, -7.9);
 
-  return { group, animate, beacons, ceilingGroup };
+  return { group, animate, beacons, ceilingGroup, triggerGong, toggleToiletDoor };
 }

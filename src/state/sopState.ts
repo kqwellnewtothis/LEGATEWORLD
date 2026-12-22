@@ -1,4 +1,32 @@
-import type { DocKey, HostPhase, SopStationId, ZoneId } from '../world/types';
+import type { DocKey, EasterEggId, HostPhase, SopStationId, ZoneId } from '../world/types';
+
+export interface EasterEggMeta {
+  id: EasterEggId;
+  pos: [number, number, number];
+  radius: number;
+  actionLabel: string;
+}
+
+export const OFFICE_EASTER_EGGS: EasterEggMeta[] = [
+  {
+    id: 'gong',
+    pos: [0.92, 0, -4.22],
+    radius: 1.85,
+    actionLabel: '🔔 Ring Brass Sales Gong',
+  },
+  {
+    id: 'fridge',
+    pos: [3.32, 0, -12.14],
+    radius: 1.85,
+    actionLabel: '🧊 Check Toshiba Fridge',
+  },
+  {
+    id: 'toilet',
+    pos: [1.3, 0, -12.65],
+    radius: 1.85,
+    actionLabel: '🚪 Check Toilet Door',
+  },
+];
 
 export interface SopProgressState {
   giantCompleted: boolean;

@@ -116,7 +116,11 @@ export function buildIslands(materials: MaterialPalette): BuiltWorldPart {
     }
   }
   const prodGeo = new THREE.BoxGeometry(0.24, 0.24, 0.2);
-  const prodMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  const prodMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.55,
+    metalness: 0.05,
+  });
   const totalProds = 64;
   const instProds = new THREE.InstancedMesh(prodGeo, prodMat, totalProds);
   const paletteColors = [0xe53935, 0xfdd835, 0x1e88e5, 0x43a047, 0xfb8c00, 0xf06292];

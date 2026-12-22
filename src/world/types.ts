@@ -77,3 +77,13 @@ export type HostCameraPreset = 'overview' | 'office' | 'giant' | 'operations';
 
 export type EmoteSymbol = '👍' | '😂' | '🔥' | '🎉';
 
+export type EasterEggId = 'gong' | 'fridge' | 'toilet';
+
+export interface LocalPoseSnapshot {
+  x: number;
+  y: number;
+  z: number;
+  rotY: number;
+  camYaw: number;
+}
+
