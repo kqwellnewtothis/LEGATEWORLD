@@ -138,16 +138,16 @@ export const OBSTACLES: ObstacleBox[] = [
   { minX: 2.82, maxX: 3.76, minZ: -11.78, maxZ: -11.66 }, // North landing parapet (behind fridge)
 
   // ---- #09-32 Major Furniture (Photo-Accurate & Wide Central Floor) ----
-  // Product / Purchase / IT desk cluster (1.18m W x 2.40m D)
-  { minX: 1.42, maxX: 2.68, minZ: -2.84, maxZ: -0.36 },
+  // Product / Purchase / IT desk cluster (East-West 3.40m W x 1.30m D at 3.15, -1.45)
+  { minX: 1.42, maxX: 4.88, minZ: -2.14, maxZ: -0.76 },
   // White photocopier, black shelf & Lyreco stack parked directly against Accounts & HR orange exterior wall
   { minX: 5.54, maxX: 6.24, minZ: -2.42, maxZ: -0.18 },
   // Standing brass sales gong & bell tucked flush against green grass wall near entrance
   { minX: 0.08, maxX: 0.34, minZ: -4.55, maxZ: -3.72 },
-  // Central Marketing 3-desk row beside grass wall (clean ~0.9m aisle)
-  { minX: 1.08, maxX: 1.84, minZ: -6.75, maxZ: -4.55 },
-  // Centered Marketing/Drafter 6-seater in open central bay (X = 4.95, Z = -8.10)
-  { minX: 4.3, maxX: 5.6, minZ: -9.22, maxZ: -6.98 },
+  // Central Marketing 3-desk row (aligned with 6-seater & foot of stairs)
+  { minX: 1.9, maxX: 2.66, minZ: -9.12, maxZ: -6.78 },
+  // Marketing/Drafter 6-seater (directly parallel & back-to-back, ~1.5m central aisle)
+  { minX: 4.85, maxX: 6.15, minZ: -9.12, maxZ: -6.78 },
   // Low credenza tucked flush along Lady Boss frosted glass
   { minX: 7.38, maxX: 7.86, minZ: -7.25, maxZ: -6.04 },
   // Stacked stools tucked flush against CNY-knot North partition wall
@@ -165,9 +165,9 @@ export const OBSTACLES: ObstacleBox[] = [
   // Boss rotated N-S Desk & East cutaway shelving
   { minX: 8.92, maxX: 9.84, minZ: -10.05, maxZ: -8.25 },
   { minX: 10.96, maxX: 11.45, minZ: -10.45, maxZ: -7.85 },
-  // Tea Room rotated armchair + table + jug (no white corner cabinet), white shelf + blind stand
-  { minX: 0.12, maxX: 1.66, minZ: -9.15, maxZ: -7.5 },
-  { minX: 0.05, maxX: 1.68, minZ: -10.44, maxZ: -9.88 },
+  // Tea Room seating + jug & North shelf/blind stand (tucked into recess so cx = 1.40 stays open)
+  { minX: -0.16, maxX: 1.16, minZ: -9.1, maxZ: -7.54 },
+  { minX: 0.0, maxX: 1.18, minZ: -10.42, maxZ: -9.9 },
   // 6x3 Black-and-white locker bank back-to-back with Tea Room partition facing grey toilet door
   { minX: 0.06, maxX: 1.9, minZ: -11.04, maxZ: -10.58 },
   // Pantry black Toshiba fridge directly behind staircase, countertop, & Happie water dispenser
