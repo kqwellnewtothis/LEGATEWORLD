@@ -65,7 +65,7 @@ export const SOP_STATIONS: Record<SopStationId, SopStationMeta> = {
     id: 'accounts_hr',
     label: 'Accounts & HR',
     shortTag: 'Steps 3 & 6',
-    pos: [8.0, 0, -2.85],
+    pos: [7.65, 0, -2.85],
     radius: 2.0,
     color: '#0E8A72',
     zoneId: 'accounts_hr',

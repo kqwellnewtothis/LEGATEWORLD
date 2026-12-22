@@ -14,6 +14,7 @@ import {
   addOrangeCart,
   addPlasticStool,
   addPottedPlant,
+  addSkirting,
   addWallFrame,
   addWallSegment,
 } from './helpers';
@@ -38,6 +39,7 @@ export interface BuiltWorldPart {
   group: THREE.Group;
   animate: AnimatedHook[];
   beacons: Partial<Record<SopStationId, StationBeaconHandle>>;
+  ceilingGroup?: THREE.Group;
 }
 
 export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
@@ -124,13 +126,34 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   // Architectural floor decals (y = 0.014) keeping mid-air completely uncluttered for 30 avatars
   group.add(
     createFloorDecal(materials, '#09-32', 'Entrance', '#3B7A28', 0.95, -3.12, 1.55, 0),
-    createFloorDecal(materials, 'Product / IT', undefined, '#E67E22', 3.15, -3.1, 1.85, 0),
-    createFloorDecal(materials, 'Marketing', 'Central Floor', '#FB8C00', 3.76, -7.95, 1.48, 0),
+    createFloorDecal(materials, 'Product / IT', undefined, '#E67E22', 3.6, -3.55, 1.85, 0),
+    createFloorDecal(materials, 'Marketing', 'Central Floor', '#FB8C00', 2.48, -6.55, 1.65, 0),
     createFloorDecal(materials, 'Accounts & HR', 'Steps 3 & 6 • Synergix', '#0E8A72', 7.25, -4.1, 2.4, 0),
     createFloorDecal(materials, 'Lady Boss', undefined, '#E67E22', 8.95, -5.05, 1.65, 0),
     createFloorDecal(materials, 'Boss Room', undefined, '#8B5A32', 8.45, -8.1, 1.75, 0),
-    createFloorDecal(materials, 'Tea Room', 'Stairs ↑ Pantry', '#5D646B', 1.95, -9.65, 1.45, 0),
+    createFloorDecal(materials, 'Tea Room', 'Stairs ↑ Pantry', '#5D646B', 2.15, -9.25, 1.45, 0),
   );
+
+  // Crisp dark skirting / baseboards (0.08m tall) along interior ground-floor wall runs
+  const sk = materials.skirtingDark;
+  addSkirting(group, 0, 0, 11.5, 0, sk);
+  addSkirting(group, 11.5, 0, 11.5, -10.75, sk);
+  addSkirting(group, 0, 0, 0, -2.57, sk);
+  addSkirting(group, 0, -3.67, 0, -7.2, sk);
+  addSkirting(group, -0.35, -7.2, 0, -7.2, sk);
+  addSkirting(group, -0.35, -7.2, -0.35, -10.5, sk);
+  addSkirting(group, -0.35, -10.5, 0, -10.5, sk);
+  addSkirting(group, 0, -10.5, 1.9, -10.5, sk);
+  addSkirting(group, 0, -10.5, 0, -15.0, sk);
+  addSkirting(group, 0, -15.0, 3.7, -15.0, sk);
+  addSkirting(group, 1.88, -12.65, 1.88, -15.0, sk);
+  addSkirting(group, 0, -12.65, 0.85, -12.65, sk);
+  addSkirting(group, 1.65, -12.65, 1.88, -12.65, sk);
+  addSkirting(group, 6.32, 0, 6.32, -3.61, sk, 0, 0.08, 0.19);
+  addSkirting(group, 7.9, -3.61, 11.5, -3.61, sk);
+  addSkirting(group, 7.92, -4.55, 11.5, -4.55, sk);
+  addSkirting(group, 7.37, -7.55, 11.5, -7.55, sk);
+  addSkirting(group, 3.72, -10.75, 11.5, -10.75, sk);
 
   // ------------------------------------------------------------------
   // EXTERIOR CUTAWAY & FULL-HEIGHT PERIMETER WALLS (H = 2.6 or 0.6)
@@ -260,19 +283,19 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   // ------------------------------------------------------------------
   // 2. PRODUCT / PURCHASE / IT (Open bay West of Accounts orange wall!)
   // ------------------------------------------------------------------
-  // 6-seater double desk cluster — East-West 3.40m W x 1.30m D spanning entrance door bay to orange wall
-  addDeskSurface(group, materials, 3.15, -1.45, 3.4, 1.3, materials.lightWood);
-  addBox(group, 3.3, 0.26, 0.04, materials.blackMetal, 3.15, 0.87, -1.45);
-  for (let i = 0; i < 3; i++) {
-    const mx = 2.05 + i * 1.1;
-    // North side (chair faces South +Z, monitor faces North -Z)
-    addMonitor(group, materials, mx, 0.74, -1.78, Math.PI);
-    addOfficeChair(group, materials, mx, -2.35, 0, materials.blackMetal);
-    // South side (chair faces North -Z, monitor faces South +Z)
-    addMonitor(group, materials, mx, 0.74, -1.12, 0);
-    addOfficeChair(group, materials, mx, -0.55, Math.PI, materials.blackMetal);
+  // 6-seater double desk cluster — North-South 1.35m W x 2.50m D at (3.6, -1.65)
+  // East chair backs face the orange accent wall & photocopier; NO chairs against South wall!
+  addDeskSurface(group, materials, 3.6, -1.65, 1.35, 2.5, materials.lightWood);
+  addBox(group, 0.04, 0.26, 2.4, materials.blackMetal, 3.6, 0.87, -1.65);
+  for (const mz of [-0.85, -1.65, -2.45]) {
+    // West row (chair faces East +X, monitor + keyboard face West -X)
+    addMonitor(group, materials, 3.24, 0.74, mz, -Math.PI / 2);
+    addOfficeChair(group, materials, 2.66, mz, Math.PI / 2, materials.blackMetal);
+    // East row (chair faces West -X, backs face orange wall & photocopier)
+    addMonitor(group, materials, 3.96, 0.74, mz, Math.PI / 2);
+    addOfficeChair(group, materials, 4.54, mz, -Math.PI / 2, materials.blackMetal);
   }
-  addBox(group, 0.34, 0.26, 0.24, materials.cardboard, 2.6, 0.87, -1.45);
+  addBox(group, 0.26, 0.24, 0.34, materials.cardboard, 3.6, 0.86, -1.25);
 
   // White photocopier, black shelf & Lyreco stack parked DIRECTLY against Accounts & HR orange wall
   addBox(group, 0.6, 0.92, 0.56, materials.whiteLocker, 5.88, 0.46, -2.05);
@@ -286,41 +309,81 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   }
 
   // ------------------------------------------------------------------
-  // 3. CENTRAL OPEN FLOOR — MARKETING & DRAFTER (Back-to-back, level with stairs!)
+  // 3. CENTRAL OPEN FLOOR — FULL-LENGTH MARKETING & DRAFTER (Z: -4.6..-9.4)
   // ------------------------------------------------------------------
-  // Marketing 3-desk single row (West side, Z: -6.81..-9.09, chairs on East facing West)
-  addDeskSurface(group, materials, 2.28, -7.95, 0.72, 2.28, materials.lightWood);
-  addBox(group, 0.04, 0.4, 0.74, materials.whiteFurniture, 1.94, 0.94, -7.19);
-  addBox(group, 0.04, 0.4, 0.74, materials.blackMetal, 1.94, 0.94, -7.95);
-  addBox(group, 0.04, 0.4, 0.74, materials.limeStool, 1.94, 0.94, -8.71);
-  for (const dz of [-7.19, -7.95, -8.71]) {
-    addMonitor(group, materials, 2.13, 0.74, dz, Math.PI * 0.5);
-    addOfficeChair(group, materials, 2.82, dz, -Math.PI * 0.5, materials.blackMetal);
+  // Marketing 3-desk single row flush alongside green grass wall underneath eagle & pinboard
+  addDeskSurface(group, materials, 0.56, -5.9, 0.78, 2.6, materials.lightWood);
+  // Continuous off-white back panel flush along West grass wall edge
+  addBox(group, 0.04, 1.08, 2.6, materials.whiteFurniture, 0.19, 0.54, -5.9);
+  // Privacy dividers matching office photo (white South, black middle, lime-green North)
+  addBox(group, 0.76, 0.42, 0.04, materials.whiteFurniture, 0.56, 0.95, -4.62);
+  addBox(group, 0.62, 0.38, 0.04, materials.blackMetal, 0.48, 0.93, -5.9);
+  addBox(group, 0.76, 0.42, 0.04, materials.limeStool, 0.56, 0.95, -7.18);
+  for (const dz of [-5.03, -5.9, -6.77]) {
+    addMonitor(group, materials, 0.41, 0.74, dz, Math.PI * 0.5);
+    addOfficeChair(group, materials, 1.2, dz, -Math.PI * 0.5, materials.blackMetal);
   }
 
-  // Marketing/Drafter 6-seater double desk cluster (East side, Z: -6.81..-9.09, ~1.5m central aisle)
-  addDeskSurface(group, materials, 5.5, -7.95, 1.24, 2.28, materials.lightWood);
-  addBox(group, 0.04, 0.32, 2.18, materials.giantYellow, 5.5, 0.9, -7.95);
-  for (const dz of [-7.19, -7.95, -8.71]) {
-    addMonitor(group, materials, 5.16, 0.74, dz, -Math.PI / 2);
-    addOfficeChair(group, materials, 4.7, dz, Math.PI / 2, materials.blackMetal);
-    addMonitor(group, materials, 5.84, 0.74, dz, Math.PI / 2);
-    addOfficeChair(group, materials, 6.3, dz, -Math.PI / 2, materials.blackMetal);
+  // Tall black matte shelving cabinet (0.55m W x 2.15m H x 1.15m D) at North end of Marketing row
+  // Centered at (0.72, -7.83), open shelves facing East (+X) between Marketing & Tea Room recess
+  const cabX = 0.72;
+  const cabZ = -7.83;
+  addBox(group, 0.04, 2.15, 1.15, materials.blackMetal, 0.465, 1.075, cabZ);
+  addBox(group, 0.55, 2.15, 0.04, materials.blackMetal, cabX, 1.075, -7.275);
+  addBox(group, 0.55, 2.15, 0.04, materials.blackMetal, cabX, 1.075, -8.385);
+  for (const sy of [0.04, 0.46, 0.88, 1.3, 1.72, 2.13]) {
+    addBox(group, 0.53, 0.035, 1.11, materials.blackMetal, cabX + 0.01, sy, cabZ);
   }
-  addBox(group, 0.32, 0.3, 0.34, materials.cardboard, 5.72, 0.89, -7.05);
-  addBox(group, 0.28, 0.24, 0.28, materials.cardboard, 5.25, 0.86, -7.05);
+  // Neat low-poly binders & box accents inside open shelving
+  addBox(group, 0.24, 0.28, 0.22, materials.cardboard, cabX + 0.06, 1.04, cabZ - 0.24);
+  addBox(group, 0.24, 0.3, 0.14, materials.whiteFurniture, cabX + 0.06, 1.05, cabZ + 0.18);
+  addBox(group, 0.24, 0.3, 0.08, materials.orangeAccent, cabX + 0.06, 1.05, cabZ + 0.31);
+  addBox(group, 0.24, 0.26, 0.3, materials.slateSide, cabX + 0.06, 1.45, cabZ - 0.12);
 
-  // Slim low credenza tucked flush against Lady Boss frosted glass wall
-  addBox(group, 0.42, 0.62, 1.15, materials.mediumWood, 7.62, 0.31, -6.65);
-  addBox(group, 0.46, 0.04, 1.19, materials.darkDesk, 7.62, 0.64, -6.65);
-  addBox(group, 0.26, 0.22, 0.34, lyrecoMat, 7.62, 0.75, -6.45);
+  // Central Workspace South: low dark-wood & black credenza (matching office photo foreground)
+  addBox(group, 1.86, 0.6, 0.54, materials.mediumWood, 4.65, 0.34, -5.05);
+  addBox(group, 1.92, 0.05, 0.6, materials.darkDesk, 4.65, 0.66, -5.05);
+  addBox(group, 1.78, 0.04, 0.46, materials.skirtingDark, 4.65, 0.02, -5.05);
+  addBox(group, 1.87, 0.03, 0.02, materials.deskEdgeTrim, 4.65, 0.46, -4.78);
+  addBox(group, 1.87, 0.03, 0.02, materials.deskEdgeTrim, 4.65, 0.22, -4.78);
+  // Lyreco box & shipping cartons on credenza
+  addBox(group, 0.34, 0.22, 0.28, lyrecoMat, 4.05, 0.8, -5.02);
+  addBox(group, 0.46, 0.28, 0.34, materials.cardboard, 4.65, 0.82, -5.02);
+  // Small wood return side table directly NE with parcel boxes & green cutting mat
+  addDeskSurface(group, materials, 5.22, -5.82, 0.78, 0.96, materials.mediumWood, 0.72);
+  addBox(group, 0.44, 0.015, 0.32, materials.whatsappGreen, 5.2, 0.728, -5.56);
+  addBox(group, 0.38, 0.28, 0.34, materials.cardboard, 5.22, 0.86, -6.02);
 
-  // Stacked Lime-Green, Grey & Pink Stools tucked flush against CNY-knot North wall
+  // Stacked lime-green plastic stools right beside SW edge of credenza + black mesh waste bin
   for (let s = 0; s < 5; s++) {
-    addPlasticStool(group, 4.25, s * 0.09, -10.38, materials.limeStool);
+    addPlasticStool(group, 3.38, s * 0.09, -5.05, materials.limeStool);
   }
-  addPlasticStool(group, 4.65, 0, -10.4, materials.greyStool);
-  addPlasticStool(group, 5.0, 0, -10.4, materials.pinkStool);
+  addBox(group, 0.22, 0.32, 0.22, materials.blackMetal, 4.55, 0.16, -4.64);
+  // Orange 3-tier rolling cart tucked between credenza and 6-seater
+  addOrangeCart(group, materials, 4.18, -5.92, Math.PI * 0.5);
+
+  // Central Workspace North: Marketing/Drafter 6-seater continuing across Boss room (Z: -6.30..-9.38)
+  addDeskSurface(group, materials, 4.62, -7.84, 1.38, 3.08, materials.lightWood);
+  addBox(group, 0.04, 0.34, 2.96, materials.giantYellow, 4.62, 0.91, -7.84);
+  for (const dz of [-6.82, -7.84, -8.86]) {
+    addMonitor(group, materials, 4.28, 0.74, dz, -Math.PI / 2);
+    addOfficeChair(group, materials, 3.68, dz, Math.PI / 2, materials.blackMetal);
+    addMonitor(group, materials, 4.96, 0.74, dz, Math.PI / 2);
+    addOfficeChair(group, materials, 5.56, dz, -Math.PI / 2, materials.blackMetal);
+  }
+  addBox(group, 0.32, 0.3, 0.34, materials.cardboard, 4.84, 0.89, -6.58);
+  addBox(group, 0.28, 0.24, 0.28, materials.cardboard, 4.4, 0.86, -6.58);
+
+  // Neat low wooden cabinet + Wi-Fi router under the 3 red CNY knots, plus grey & pink stools
+  addBox(group, 0.9, 0.76, 0.4, materials.mediumWood, 4.45, 0.38, -10.48);
+  addBox(group, 0.94, 0.04, 0.44, materials.darkDesk, 4.45, 0.78, -10.48);
+  addBox(group, 0.03, 0.2, 0.02, materials.blackMetal, 4.35, 0.5, -10.27);
+  addBox(group, 0.03, 0.2, 0.02, materials.blackMetal, 4.55, 0.5, -10.27);
+  addBox(group, 0.16, 0.05, 0.12, materials.blackMetal, 4.45, 0.825, -10.48);
+  addBox(group, 0.014, 0.14, 0.014, materials.blackMetal, 4.39, 0.91, -10.48);
+  addBox(group, 0.014, 0.14, 0.014, materials.blackMetal, 4.51, 0.91, -10.48);
+  addPlasticStool(group, 5.2, 0, -10.48, materials.greyStool);
+  addPlasticStool(group, 5.58, 0, -10.48, materials.pinkStool);
 
   addPottedPlant(group, materials, 7.12, -7.5, 1.0);
 
@@ -453,6 +516,11 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   }
   addBox(opsMezz, 7.8, 0.06, 0.1, materials.blackMetal, 7.6, 0.72, -15.0);
   addBox(opsMezz, 7.8, 0.06, 0.1, materials.blackMetal, 7.6, 2.28, -15.0);
+  // Crisp dark skirting inside Operations mezzanine
+  addSkirting(opsMezz, 3.7, -11.66, 3.7, -15.0, sk);
+  addSkirting(opsMezz, 3.7, -15.0, 11.5, -15.0, sk);
+  addSkirting(opsMezz, 11.5, -10.75, 11.5, -15.0, sk);
+  addSkirting(opsMezz, 3.72, -10.75, 11.5, -10.75, sk);
 
   // Elevated AC Ledge
   addBox(opsMezz, 7.8, 0.36, 1.25, materials.slateSide, 7.6, -0.19, -15.625);
@@ -560,9 +628,9 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   addBox(group, 0.14, 1.86, 0.1, materials.slatePlinth, 7.9, 0.93, -3.61);
   addWallSegment(group, 7.9, -3.61, 11.5, -3.61, WALL_H, T, materials.wallWhite);
 
-  // 6-seater desk cluster — shifted slightly East for clean North doorway flow
-  addDeskSurface(group, materials, 9.35, -1.78, 2.24, 1.18, materials.lightWood);
-  addBox(group, 2.16, 0.22, 0.04, materials.darkDesk, 9.35, 0.85, -1.78);
+  // 6-seater desk cluster — shifted North for comfortable South wall clearance (0.90m clear!)
+  addDeskSurface(group, materials, 9.35, -2.02, 2.24, 1.18, materials.lightWood);
+  addBox(group, 2.16, 0.22, 0.04, materials.darkDesk, 9.35, 0.85, -2.02);
   for (let i = 0; i < 3; i++) {
     const ax = 8.6 + i * 0.75;
     addMonitor(
@@ -570,16 +638,16 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
       materials,
       ax,
       0.74,
-      -2.06,
+      -2.3,
       Math.PI,
       i === 0 ? materials.synergixGlow : materials.screenGlow,
     );
-    addMonitor(group, materials, ax, 0.74, -1.5, 0);
-    addOfficeChair(group, materials, ax, -1.04, Math.PI, materials.blackMetal);
-    addOfficeChair(group, materials, ax, -2.52, 0, materials.blackMetal);
+    addMonitor(group, materials, ax, 0.74, -1.74, 0);
+    addOfficeChair(group, materials, ax, -1.18, Math.PI, materials.blackMetal);
+    addOfficeChair(group, materials, ax, -2.86, 0, materials.blackMetal);
   }
   const accNpc = createNpcAvatar(materials, 'red', { seated: true });
-  accNpc.position.set(9.35, 0, -1.04);
+  accNpc.position.set(9.35, 0, -1.18);
   accNpc.rotation.y = Math.PI;
   group.add(accNpc);
 
@@ -599,7 +667,7 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
     addBox(group, 0.04, 0.04, 0.18, materials.chrome, 6.9, 0.24 + d * 0.29, -2.82);
   }
   addOrangeCart(group, materials, 6.64, -3.32, 0);
-  addPlasticStool(group, 7.04, 0, -2.92, materials.limeStool);
+  addPlasticStool(group, 6.9, 0, -2.92, materials.limeStool);
 
   // Small white plant shelf moved onto East cutaway wall (low accent ledge, unobstructed view)
   addBox(group, 0.16, 0.05, 1.15, materials.whiteFurniture, 11.34, 0.66, -1.8);
@@ -610,7 +678,7 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   // Highlighted glowing Synergix Terminal & Invoicing Counter (SOP Steps 3 & 6)
   const accBeacon = createStationBeacon(
     materials,
-    8.0,
+    7.65,
     -2.85,
     0x0e8a72,
     0.68,
@@ -638,8 +706,11 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
 
   // Lady Boss Desk rotated 90° N–S (0.80m W x 1.62m D), boss facing West (-X) outward
   addDeskSurface(group, materials, 9.52, -6.08, 0.8, 1.62, materials.lightWood);
+  addBox(group, 0.04, 0.56, 1.48, materials.deskEdgeTrim, 9.15, 0.42, -6.08);
+  addBox(group, 0.05, 0.04, 1.62, materials.gold, 9.13, 0.72, -6.08);
   addBox(group, 0.44, 0.015, 0.78, materials.blackMetal, 9.52, 0.745, -6.08);
-  addBox(group, 0.3, 0.04, 0.22, materials.cnyRed, 9.5, 0.77, -6.28);
+  addBox(group, 0.3, 0.04, 0.22, materials.cnyRed, 9.5, 0.77, -6.4);
+  addMonitor(group, materials, 9.48, 0.74, -5.65, Math.PI / 2);
   addOfficeChair(group, materials, 10.22, -6.08, -Math.PI / 2, materials.orangeAccent, true);
   addOfficeChair(group, materials, 8.78, -5.66, Math.PI / 2, materials.orangeAccent, true);
   addOfficeChair(group, materials, 8.78, -6.5, Math.PI / 2, materials.orangeAccent, true);
@@ -647,6 +718,8 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   addBox(group, 0.36, 0.92, 2.3, materials.blackMetal, 11.2, 0.46, -6.1);
   addBox(group, 0.04, 0.82, 0.72, materials.mediumWood, 11.01, 0.46, -5.35);
   addBox(group, 0.04, 0.82, 0.72, materials.mediumWood, 11.01, 0.46, -6.85);
+  addBox(group, 0.025, 0.16, 0.025, materials.chrome, 10.985, 0.56, -5.62);
+  addBox(group, 0.025, 0.16, 0.025, materials.chrome, 10.985, 0.56, -6.58);
 
   addWallSegment(group, 7.37, -8.8, 7.37, -10.75, 2.25, 0.05, materials.frostedGlass);
   addBox(group, 0.08, 2.3, 0.08, materials.blackMetal, 7.37, 1.15, -8.8);
@@ -659,14 +732,19 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
 
   // Boss Executive Desk rotated 90° N–S (0.84m W x 1.75m D), boss facing West (-X) outward
   addDeskSurface(group, materials, 9.38, -9.15, 0.84, 1.75, materials.darkDesk);
+  addBox(group, 0.04, 0.56, 1.6, materials.blackMetal, 8.99, 0.42, -9.15);
   addBox(group, 0.08, 0.05, 1.77, materials.mediumWood, 8.97, 0.72, -9.15);
-  addBox(group, 0.24, 0.06, 0.32, materials.whiteFurniture, 9.38, 0.77, -9.3);
+  addBox(group, 0.24, 0.06, 0.32, materials.whiteFurniture, 9.38, 0.77, -9.55);
+  addMonitor(group, materials, 9.34, 0.74, -8.72, Math.PI / 2);
   addOfficeChair(group, materials, 10.12, -9.15, -Math.PI / 2, materials.cognacLeather, true);
   addOfficeChair(group, materials, 8.6, -8.7, Math.PI / 2, materials.brownLeather, true);
   addOfficeChair(group, materials, 8.6, -9.6, Math.PI / 2, materials.brownLeather, true);
   // Low East-wall shelving behind Boss executive chair (keeps SE isometric view open)
   addBox(group, 0.38, 0.96, 2.5, materials.blackMetal, 11.2, 0.48, -9.15);
   addBox(group, 0.4, 0.05, 2.4, materials.mediumWood, 11.2, 0.96, -9.15);
+  addBox(group, 0.025, 0.16, 0.025, materials.chrome, 11.0, 0.62, -8.45);
+  addBox(group, 0.025, 0.16, 0.025, materials.chrome, 11.0, 0.62, -9.15);
+  addBox(group, 0.025, 0.16, 0.025, materials.chrome, 11.0, 0.62, -9.85);
   addBox(group, 0.16, 0.26, 0.16, materials.gold, 11.18, 1.12, -9.95);
   addWallFrame(group, 0.42, 0.96, materials.darkDesk, calligraphyMat, 8.05, 1.65, -10.64, 0);
   addWallFrame(group, 0.42, 0.96, materials.darkDesk, calligraphyMat, 8.6, 1.65, -10.64, 0);
@@ -693,29 +771,29 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   // Framed ship painting on recessed concrete wall
   addWallFrame(group, 1.18, 0.74, materials.gold, shipArtMat, -0.25, 1.68, -8.85, Math.PI / 2);
 
-  // Tea Room seating rotated 90° and tucked into concrete recess: armchair facing North (-Z), table in front
-  addBox(group, 0.6, 0.36, 0.58, materials.blackMetal, 0.32, 0.25, -7.85);
-  addBox(group, 0.6, 0.62, 0.14, materials.blackMetal, 0.32, 0.48, -7.6); // backrest on South edge facing North
-  addBox(group, 0.1, 0.48, 0.52, materials.blackMetal, 0.04, 0.36, -7.85); // West arm
-  addBox(group, 0.1, 0.48, 0.52, materials.blackMetal, 0.6, 0.36, -7.85); // East arm
+  // Tea Room seating cleanly North of tall black cabinet (Z: -8.50..-10.38)
+  addBox(group, 0.56, 0.36, 0.54, materials.blackMetal, 0.34, 0.25, -8.8);
+  addBox(group, 0.56, 0.62, 0.14, materials.blackMetal, 0.34, 0.48, -8.56); // backrest on South edge facing North
+  addBox(group, 0.1, 0.48, 0.48, materials.blackMetal, 0.08, 0.36, -8.8); // West arm
+  addBox(group, 0.1, 0.48, 0.48, materials.blackMetal, 0.6, 0.36, -8.8); // East arm
 
   // Black slatted tea-brewing table rotated 90° (long axis E-W across from armchair)
-  addBox(group, 0.96, 0.06, 0.58, materials.blackMetal, 0.34, 0.66, -8.78);
-  for (const lx of [-0.08, 0.76]) {
-    addBox(group, 0.05, 0.64, 0.54, materials.blackMetal, lx, 0.32, -8.78);
+  addBox(group, 0.92, 0.06, 0.52, materials.blackMetal, 0.36, 0.66, -9.48);
+  for (const lx of [-0.04, 0.76]) {
+    addBox(group, 0.05, 0.64, 0.48, materials.blackMetal, lx, 0.32, -9.48);
   }
-  addBox(group, 0.48, 0.04, 0.36, materials.mediumWood, 0.34, 0.71, -8.78);
+  addBox(group, 0.46, 0.04, 0.34, materials.mediumWood, 0.36, 0.71, -9.48);
   const kettle = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 0.18, 10), materials.chrome);
-  kettle.position.set(0.52, 0.82, -8.78);
+  kettle.position.set(0.52, 0.82, -9.48);
   group.add(kettle);
   const jug = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.15, 0.42, 12), materials.blueJug);
-  jug.position.set(1.0, 0.21, -8.78);
+  jug.position.set(1.0, 0.21, -9.48);
   const jugNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.1, 0.08, 10), materials.blueJug);
-  jugNeck.position.set(1.0, 0.46, -8.78);
+  jugNeck.position.set(1.0, 0.46, -9.48);
   group.add(jug, jugNeck);
 
-  addBox(group, 0.68, 1.32, 0.36, materials.whiteFurniture, 0.34, 0.66, -10.16);
-  addBox(group, 0.46, 1.62, 0.4, materials.darkDesk, 0.94, 0.81, -10.16);
+  addBox(group, 0.68, 1.32, 0.34, materials.whiteFurniture, 0.34, 0.66, -10.2);
+  addBox(group, 0.46, 1.62, 0.36, materials.darkDesk, 0.94, 0.81, -10.2);
 
   // 6×3 Black-and-White Locker Bank back-to-back with Tea Room partition facing grey toilet door (-Z)!
   addBox(group, 1.8, 1.56, 0.42, materials.blackMetal, 0.98, 0.78, -10.79);
@@ -791,5 +869,173 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   addBox(group, 0.28, 0.3, 0.28, materials.blackMetal, 3.35, 1.05, -14.22); // air fryer
   addBox(group, 0.34, 0.56, 2.2, materials.whiteFurniture, 3.47, 1.92, -13.75); // upper cabinets
 
-  return { group, animate, beacons };
+  // ------------------------------------------------------------------
+  // 8. FIRST-PERSON HIGH CEILING & OVERHEAD DETAILS (hidden in Iso/Overview)
+  // ------------------------------------------------------------------
+  const ceilingGroup = new THREE.Group();
+  ceilingGroup.name = 'office-ceiling-fp';
+  ceilingGroup.visible = false;
+  group.add(ceilingGroup);
+
+  const CEIL_MAIN_Y = 3.25;
+  const CEIL_OPS_Y = 4.1;
+
+  const addCeilingSlab = (
+    cx: number,
+    y: number,
+    cz: number,
+    w: number,
+    d: number,
+  ) => {
+    const slab = new THREE.Mesh(new THREE.PlaneGeometry(w, d), materials.ceilingWhite);
+    slab.rotation.x = Math.PI / 2; // faces downward (-Y) for interior view
+    slab.position.set(cx, y, cz);
+    ceilingGroup.add(slab);
+  };
+
+  // Downward-facing matte off-white ceiling slabs
+  addCeilingSlab(5.575, CEIL_MAIN_Y, -5.375, 11.85, 10.75); // Main #09-32 floor (covers -0.35 recess)
+  addCeilingSlab(1.85, CEIL_MAIN_Y, -12.875, 3.7, 4.25); // Pantry & Toilet
+  addCeilingSlab(7.6, CEIL_OPS_Y, -12.875, 7.8, 4.25); // Stepped Operations mezzanine
+
+  // Stepped ceiling bulkheads separating main floor (3.25m) & mezzanine (4.10m)
+  addWallSegment(ceilingGroup, 3.7, -10.75, 11.5, -10.75, CEIL_OPS_Y - 2.4, T, materials.wallWhite, 2.4);
+  addWallSegment(ceilingGroup, 3.7, -10.75, 3.7, -11.66, CEIL_OPS_Y - CEIL_MAIN_Y, T, materials.wallWhite, CEIL_MAIN_Y);
+  addWallSegment(ceilingGroup, 3.7, -11.66, 3.7, -15.0, 0.15, T, materials.wallWhite, CEIL_OPS_Y - 0.15);
+
+  // Dark charcoal fascia beam above Tea Room concrete recess (matches photo)
+  addBox(ceilingGroup, 0.42, CEIL_MAIN_Y - 2.6, 3.3, materials.blackMetal, -0.18, 2.6 + (CEIL_MAIN_Y - 2.6) * 0.5, -8.85);
+
+  // 1st-person upper wall extensions closing sky gaps without blocking Isometric cutaways
+  // West grass wall & Pantry West/North walls (2.60 -> 3.25)
+  addWallSegment(ceilingGroup, 0, 0, 0, -7.2, CEIL_MAIN_Y - WALL_H, T, materials.grassWall, WALL_H);
+  addWallSegment(ceilingGroup, 0, -10.5, 0, -15.0, CEIL_MAIN_Y - WALL_H, T, materials.wallWhite, WALL_H);
+  addWallSegment(ceilingGroup, 0, -15.0, 3.7, -15.0, CEIL_MAIN_Y - WALL_H, T, materials.wallWhite, WALL_H);
+
+  // Accounts & HR West wall (1.80 -> 3.25) & North wall + doorway transom
+  addWallSegment(ceilingGroup, 6.28, 0, 6.28, -3.61, CEIL_MAIN_Y - 1.8, 0.08, materials.orangeAccent, 1.8);
+  addWallSegment(ceilingGroup, 6.36, 0, 6.36, -3.61, CEIL_MAIN_Y - 1.8, 0.08, materials.wallWhite, 1.8);
+  addWallSegment(ceilingGroup, 6.32, -3.61, 7.9, -3.61, CEIL_MAIN_Y - 1.86, T, materials.wallWhite, 1.86);
+  addWallSegment(ceilingGroup, 7.9, -3.61, 11.5, -3.61, CEIL_MAIN_Y - WALL_H, T, materials.wallWhite, WALL_H);
+
+  // Lady Boss & Boss interior walls / glass transoms (up to 3.25m)
+  addWallSegment(ceilingGroup, 7.92, -4.55, 11.5, -4.55, CEIL_MAIN_Y - 1.35, T, materials.wallWhite, 1.35);
+  addWallSegment(ceilingGroup, 7.37, -7.55, 11.5, -7.55, CEIL_MAIN_Y - 1.45, T, materials.wallWhite, 1.45);
+  addWallSegment(ceilingGroup, 7.92, -4.55, 7.92, -7.55, CEIL_MAIN_Y - 2.39, 0.1, materials.wallWhite, 2.39);
+  addWallSegment(ceilingGroup, 7.37, -7.55, 7.37, -10.75, CEIL_MAIN_Y - 2.39, 0.1, materials.wallWhite, 2.39);
+
+  // Full-height South exterior wall (0.60 -> 3.25) with framed upper ribbon glazing
+  addWallSegment(ceilingGroup, 0, 0, 11.5, 0, 1.55, T, materials.wallWhite, CUT_H);
+  addWallSegment(ceilingGroup, 0, 0, 11.5, 0, 0.72, 0.04, materials.clearGlass, 2.15);
+  addWallSegment(ceilingGroup, 0, 0, 11.5, 0, CEIL_MAIN_Y - 2.87, T, materials.wallWhite, 2.87);
+  addBox(ceilingGroup, 11.5, 0.05, 0.09, materials.blackMetal, 5.75, 2.15, 0);
+  addBox(ceilingGroup, 11.5, 0.05, 0.09, materials.blackMetal, 5.75, 2.87, 0);
+  for (let mx = 1.15; mx <= 10.5; mx += 1.85) {
+    addBox(ceilingGroup, 0.06, 0.72, 0.08, materials.blackMetal, mx, 2.51, 0);
+  }
+
+  // Full-height East exterior wall ground floor (0.60 -> 3.25) with upper window band
+  addWallSegment(ceilingGroup, 11.5, 0, 11.5, -10.75, 1.25, T, materials.wallWhite, CUT_H);
+  addWallSegment(ceilingGroup, 11.5, 0, 11.5, -10.75, 1.0, 0.04, materials.clearGlass, 1.85);
+  addWallSegment(ceilingGroup, 11.5, 0, 11.5, -10.75, CEIL_MAIN_Y - 2.85, T, materials.wallWhite, 2.85);
+  for (let mz = -1.5; mz >= -10.0; mz -= 2.15) {
+    addBox(ceilingGroup, 0.08, 1.02, 0.06, materials.blackMetal, 11.5, 2.35, mz);
+  }
+
+  // Operations mezzanine East & North upper wall closures (up to 4.10m)
+  addWallSegment(ceilingGroup, 11.5, -10.75, 11.5, -15.0, 1.6, 0.04, materials.clearGlass, MEZZANINE_HEIGHT + CUT_H);
+  addWallSegment(ceilingGroup, 11.5, -10.75, 11.5, -15.0, CEIL_OPS_Y - 3.55, T, materials.wallWhite, 3.55);
+  for (let mz = -11.6; mz >= -14.5; mz -= 1.4) {
+    addBox(ceilingGroup, 0.08, 1.62, 0.06, materials.blackMetal, 11.5, MEZZANINE_HEIGHT + CUT_H + 0.8, mz);
+  }
+  addWallSegment(ceilingGroup, 3.7, -15.0, 11.5, -15.0, CEIL_OPS_Y - (MEZZANINE_HEIGHT + WALL_H), T, materials.wallWhite, MEZZANINE_HEIGHT + WALL_H);
+
+  // Helper: Glowing rectangular LED ceiling light panel with slim chrome bezel
+  const addLedPanel = (x: number, y: number, z: number, w: number, d: number) => {
+    addBox(ceilingGroup, w + 0.05, 0.02, d + 0.05, materials.chrome, x, y, z);
+    addBox(ceilingGroup, w, 0.02, d, materials.ledPanelGlow, x, y - 0.015, z);
+  };
+
+  // Main office LED light rows (matching office photo)
+  for (const lz of [-1.65, -5.35, -8.45]) {
+    addLedPanel(1.35, CEIL_MAIN_Y - 0.01, lz, 0.3, 1.25);
+    addLedPanel(3.45, CEIL_MAIN_Y - 0.01, lz, 0.3, 1.25);
+    addLedPanel(5.65, CEIL_MAIN_Y - 0.01, lz, 0.3, 1.25);
+  }
+  addLedPanel(1.35, CEIL_MAIN_Y - 0.01, -12.6, 0.3, 1.25); // Pantry/Toilet corridor
+  for (const lz of [-1.85, -6.05, -9.15]) {
+    addLedPanel(9.3, CEIL_MAIN_Y - 0.01, lz, 1.25, 0.3);
+  }
+  // Mezzanine LED light rows (2 x 3)
+  for (const lx of [5.55, 7.95, 10.2]) {
+    addLedPanel(lx, CEIL_OPS_Y - 0.01, -11.95, 1.25, 0.3);
+    addLedPanel(lx, CEIL_OPS_Y - 0.01, -13.95, 1.25, 0.3);
+  }
+
+  // Helper: Recessed 4-way ceiling AC cassette unit (0.90m x 0.90m)
+  const addAcCassette = (x: number, y: number, z: number) => {
+    addBox(ceilingGroup, 0.9, 0.025, 0.9, materials.whiteFurniture, x, y, z);
+    // 4 perimeter dark supply air louvers
+    addBox(ceilingGroup, 0.62, 0.012, 0.06, materials.skirtingDark, x, y - 0.018, z - 0.34);
+    addBox(ceilingGroup, 0.62, 0.012, 0.06, materials.skirtingDark, x, y - 0.018, z + 0.34);
+    addBox(ceilingGroup, 0.06, 0.012, 0.62, materials.skirtingDark, x - 0.34, y - 0.018, z);
+    addBox(ceilingGroup, 0.06, 0.012, 0.62, materials.skirtingDark, x + 0.34, y - 0.018, z);
+    // Central return grille slats
+    for (let s = -2; s <= 2; s++) {
+      addBox(ceilingGroup, 0.44, 0.012, 0.028, materials.slateSide, x, y - 0.018, z + s * 0.075);
+    }
+  };
+  addAcCassette(6.55, CEIL_MAIN_Y - 0.01, -5.85);
+  addAcCassette(4.65, CEIL_MAIN_Y - 0.01, -2.05);
+  addAcCassette(7.95, CEIL_OPS_Y - 0.01, -12.95);
+
+  // Signature exposed white cylindrical AC ducting overhead near entrance & Product/IT bay
+  const mainDuct = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.18, 0.18, 5.5, 14),
+    materials.ductWhite,
+  );
+  mainDuct.rotation.z = Math.PI / 2;
+  mainDuct.position.set(3.2, 2.92, -3.2);
+  ceilingGroup.add(mainDuct);
+  // Chrome clamp rings, vertical hanger rods to ceiling, and underside diffuser grilles
+  for (const hx of [1.2, 2.6, 4.0, 5.3]) {
+    const clamp = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.195, 0.195, 0.04, 14),
+      materials.chrome,
+    );
+    clamp.rotation.z = Math.PI / 2;
+    clamp.position.set(hx, 2.92, -3.2);
+    ceilingGroup.add(clamp);
+    addBox(ceilingGroup, 0.024, 0.33, 0.024, materials.chrome, hx, 3.085, -3.2);
+  }
+  addBox(ceilingGroup, 0.48, 0.024, 0.14, materials.skirtingDark, 2.05, 2.74, -3.2);
+  addBox(ceilingGroup, 0.48, 0.024, 0.14, materials.skirtingDark, 4.65, 2.74, -3.2);
+
+  // South branch cylindrical duct running over Product/IT bay
+  const branchDuct = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.15, 0.15, 2.35, 12),
+    materials.ductWhite,
+  );
+  branchDuct.rotation.x = Math.PI / 2;
+  branchDuct.position.set(3.6, 2.92, -2.02);
+  ceilingGroup.add(branchDuct);
+  for (const hz of [-1.2, -2.5]) {
+    const bClamp = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.165, 0.165, 0.04, 12),
+      materials.chrome,
+    );
+    bClamp.rotation.x = Math.PI / 2;
+    bClamp.position.set(3.6, 2.92, hz);
+    ceilingGroup.add(bClamp);
+    addBox(ceilingGroup, 0.024, 0.33, 0.024, materials.chrome, 3.6, 3.085, hz);
+  }
+  const branchCap = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.152, 0.152, 0.04, 12),
+    materials.chrome,
+  );
+  branchCap.rotation.x = Math.PI / 2;
+  branchCap.position.set(3.6, 2.92, -0.84);
+  ceilingGroup.add(branchCap);
+
+  return { group, animate, beacons, ceilingGroup };
 }

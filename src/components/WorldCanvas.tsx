@@ -101,6 +101,7 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
     const lastToastRef = useRef<number>(0);
 
     const beaconsRef = useRef<Partial<Record<SopStationId, StationBeaconHandle>>>({});
+    const ceilingGroupRef = useRef<THREE.Group | null>(null);
     const barrierRefs = useRef<{
       lobby: THREE.Mesh | null;
       sales: THREE.Mesh | null;
@@ -188,6 +189,9 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
         const st = stateRef.current;
         if (!ctrl) return;
         ctrl.setMode(mode, st.rotY);
+        if (ceilingGroupRef.current) {
+          ceilingGroupRef.current.visible = mode === 'first_person';
+        }
         if (mode === 'first_person') {
           st.path = [];
           st.pendingInteractStation = null;
@@ -209,6 +213,9 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
         const ctrl = controllerRef.current;
         if (!ctrl) return;
         ctrl.focusPreset(preset);
+        if (ceilingGroupRef.current) {
+          ceilingGroupRef.current.visible = false;
+        }
         stateRef.current.avatar?.setVisible(true);
         callbacksRef.current.onCameraModeChange('overview');
         callbacksRef.current.onPannedChange(false);
@@ -234,6 +241,9 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
 
         if (ctrl.getMode() === 'overview') {
           ctrl.setMode('isometric');
+          if (ceilingGroupRef.current) {
+            ceilingGroupRef.current.visible = false;
+          }
           st.avatar?.setVisible(true);
           callbacksRef.current.onCameraModeChange('isometric');
         }
@@ -322,6 +332,7 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
       // Build world assets
       const materials = createMaterialPalette();
       const office = buildOffice(materials);
+      ceilingGroupRef.current = office.ceilingGroup ?? null;
       const islands = buildIslands(materials);
       const avatar = createPlayerAvatar(materials, initialAvatarRef.current);
       const ring = createDestinationRing();
@@ -720,6 +731,9 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
 
         let speedRatio = 0;
         const activeMode = camCtrl.getMode();
+        if (office.ceilingGroup) {
+          office.ceilingGroup.visible = activeMode === 'first_person';
+        }
 
         if (activeMode === 'first_person') {
           if (hasMoveInput) {
@@ -856,6 +870,7 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
           container.removeChild(canvas);
         }
         controllerRef.current = null;
+        ceilingGroupRef.current = null;
       };
     }, [isHostMode, remotePlayersRef]);
 

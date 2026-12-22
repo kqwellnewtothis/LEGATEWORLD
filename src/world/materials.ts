@@ -73,6 +73,11 @@ export interface MaterialPalette {
   blindScreen: THREE.MeshLambertMaterial;
   contactShadow: THREE.MeshBasicMaterial;
   islandShadow: THREE.MeshBasicMaterial;
+  skirtingDark: THREE.MeshLambertMaterial;
+  deskEdgeTrim: THREE.MeshLambertMaterial;
+  ceilingWhite: THREE.MeshLambertMaterial;
+  ledPanelGlow: THREE.MeshBasicMaterial;
+  ductWhite: THREE.MeshLambertMaterial;
 
   dispose: () => void;
 }
@@ -104,7 +109,7 @@ export function createMaterialPalette(): MaterialPalette {
     new THREE.MeshLambertMaterial({ map: createHazardStripeTexture(registry, 5, 1) }),
   );
 
-  const wallWhite = track(new THREE.MeshLambertMaterial({ color: 0xf4f4f2 }));
+  const wallWhite = track(new THREE.MeshLambertMaterial({ color: 0xf5f4f0 }));
   const wallConcrete = track(
     new THREE.MeshLambertMaterial({ map: createConcreteWallTexture(registry, 1.8, 1.4) }),
   );
@@ -131,10 +136,10 @@ export function createMaterialPalette(): MaterialPalette {
   const pinkStool = track(new THREE.MeshLambertMaterial({ color: 0xe49cb0 }));
   const greyStool = track(new THREE.MeshLambertMaterial({ color: 0x767c82 }));
 
-  const lightWood = track(new THREE.MeshLambertMaterial({ color: 0xc8a882 }));
-  const mediumWood = track(new THREE.MeshLambertMaterial({ color: 0x9a734a }));
-  const darkDesk = track(new THREE.MeshLambertMaterial({ color: 0x383432 }));
-  const blackMetal = track(new THREE.MeshLambertMaterial({ color: 0x25282c }));
+  const lightWood = track(new THREE.MeshLambertMaterial({ color: 0xd2b48c }));
+  const mediumWood = track(new THREE.MeshLambertMaterial({ color: 0x8c6239 }));
+  const darkDesk = track(new THREE.MeshLambertMaterial({ color: 0x2f2a27 }));
+  const blackMetal = track(new THREE.MeshLambertMaterial({ color: 0x1e2126 }));
   const greyDoor = track(new THREE.MeshLambertMaterial({ color: 0x7e8387 }));
   const chrome = track(new THREE.MeshLambertMaterial({ color: 0xc4ccd4 }));
   const whiteFurniture = track(new THREE.MeshLambertMaterial({ color: 0xf0f0ed }));
@@ -206,6 +211,17 @@ export function createMaterialPalette(): MaterialPalette {
       depthWrite: false,
     }),
   );
+  const skirtingDark = track(new THREE.MeshLambertMaterial({ color: 0x2b3036 }));
+  const deskEdgeTrim = track(new THREE.MeshLambertMaterial({ color: 0x4a433d }));
+  const ceilingWhite = track(
+    new THREE.MeshLambertMaterial({
+      color: 0xf4f4f0,
+      emissive: 0xeeefe9,
+      emissiveIntensity: 0.42,
+    }),
+  );
+  const ledPanelGlow = track(new THREE.MeshBasicMaterial({ color: 0xfffdf7 }));
+  const ductWhite = track(new THREE.MeshLambertMaterial({ color: 0xe9edf0 }));
 
   return {
     registry,
@@ -266,6 +282,11 @@ export function createMaterialPalette(): MaterialPalette {
     blindScreen,
     contactShadow,
     islandShadow,
+    skirtingDark,
+    deskEdgeTrim,
+    ceilingWhite,
+    ledPanelGlow,
+    ductWhite,
     dispose: () => {
       for (const mat of created) {
         mat.dispose();

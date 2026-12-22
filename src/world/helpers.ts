@@ -144,7 +144,7 @@ export function addOfficeChair(
   parent.add(g);
 }
 
-/** Adds a desktop monitor facing +Z (rotate group as needed) */
+/** Adds a desktop monitor facing +Z (rotate group as needed), with optional keyboard/mouse */
 export function addMonitor(
   parent: THREE.Object3D,
   materials: MaterialPalette,
@@ -153,6 +153,7 @@ export function addMonitor(
   z: number,
   rotY = 0,
   screenMat?: THREE.Material,
+  includePeripherals = true,
 ): void {
   const g = new THREE.Group();
   g.position.set(x, y, z);
@@ -163,10 +164,18 @@ export function addMonitor(
   addBox(g, 0.46, 0.28, 0.03, materials.blackMetal, 0, 0.26, 0);
   addBox(g, 0.42, 0.24, 0.01, screenMat ?? materials.screenGlow, 0, 0.26, 0.018);
 
+  if (includePeripherals) {
+    // Low-poly keyboard, keybed, mousepad & mouse oriented toward chair (+Z)
+    addBox(g, 0.34, 0.014, 0.12, materials.blackMetal, -0.02, 0.008, 0.16);
+    addBox(g, 0.3, 0.006, 0.085, materials.slateSide, -0.02, 0.017, 0.16);
+    addBox(g, 0.16, 0.005, 0.15, materials.skirtingDark, 0.25, 0.003, 0.16);
+    addBox(g, 0.052, 0.018, 0.088, materials.blackMetal, 0.25, 0.014, 0.16);
+  }
+
   parent.add(g);
 }
 
-/** Adds a simple low-poly desk block with legs */
+/** Adds a simple low-poly desk block with edge trim, legs & horizontal crossbars */
 export function addDeskSurface(
   parent: THREE.Object3D,
   materials: MaterialPalette,
@@ -178,6 +187,8 @@ export function addDeskSurface(
   height = 0.74,
 ): void {
   addBox(parent, w, 0.05, d, topMat, x, height - 0.025, z);
+  // Subtle dark under-apron / edge trim frame
+  addBox(parent, Math.max(0.1, w - 0.03), 0.028, Math.max(0.1, d - 0.03), materials.deskEdgeTrim, x, height - 0.062, z);
   const legW = 0.06;
   const insetX = w * 0.5 - 0.08;
   const insetZ = d * 0.5 - 0.08;
@@ -185,6 +196,36 @@ export function addDeskSurface(
   addBox(parent, legW, height - 0.05, legW, materials.blackMetal, x + insetX, (height - 0.05) * 0.5, z - insetZ);
   addBox(parent, legW, height - 0.05, legW, materials.blackMetal, x - insetX, (height - 0.05) * 0.5, z + insetZ);
   addBox(parent, legW, height - 0.05, legW, materials.blackMetal, x + insetX, (height - 0.05) * 0.5, z + insetZ);
+
+  // Slim horizontal metal leg crossbars along shorter axis for commercial framing
+  if (w < d) {
+    const span = Math.max(0.1, w - 0.16);
+    addBox(parent, span, 0.032, 0.035, materials.blackMetal, x, height - 0.09, z - insetZ);
+    addBox(parent, span, 0.032, 0.035, materials.blackMetal, x, 0.14, z - insetZ);
+    addBox(parent, span, 0.032, 0.035, materials.blackMetal, x, height - 0.09, z + insetZ);
+    addBox(parent, span, 0.032, 0.035, materials.blackMetal, x, 0.14, z + insetZ);
+  } else {
+    const span = Math.max(0.1, d - 0.16);
+    addBox(parent, 0.035, 0.032, span, materials.blackMetal, x - insetX, height - 0.09, z);
+    addBox(parent, 0.035, 0.032, span, materials.blackMetal, x - insetX, 0.14, z);
+    addBox(parent, 0.035, 0.032, span, materials.blackMetal, x + insetX, height - 0.09, z);
+    addBox(parent, 0.035, 0.032, span, materials.blackMetal, x + insetX, 0.14, z);
+  }
+}
+
+/** Adds crisp dark skirting/baseboard along an interior wall segment */
+export function addSkirting(
+  parent: THREE.Object3D,
+  x1: number,
+  z1: number,
+  x2: number,
+  z2: number,
+  mat: THREE.Material,
+  baseY = 0,
+  height = 0.08,
+  thickness = 0.175,
+): THREE.Mesh {
+  return addWallSegment(parent, x1, z1, x2, z2, height, thickness, mat, baseY);
 }
 
 /** Adds a signature lime-green (or colored) stackable plastic stool */

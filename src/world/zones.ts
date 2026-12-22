@@ -16,7 +16,7 @@ export const ZONES: ZoneDef[] = [
     label: 'Product / Purchase / IT',
     subtitle: 'Intern & Part-Time Corner',
     badgeColor: '#E67E22',
-    focusPos: [3.15, -3.05],
+    focusPos: [1.85, -2.45],
     bounds: { minX: 0.0, maxX: 6.32, minZ: -3.72, maxZ: 0.0 },
   },
   {
@@ -24,7 +24,7 @@ export const ZONES: ZoneDef[] = [
     label: 'Marketing & Drafter',
     subtitle: '#09-32 Central Open Floor',
     badgeColor: '#FB8C00',
-    focusPos: [3.76, -7.95],
+    focusPos: [2.48, -6.55],
     bounds: { minX: 0.0, maxX: 7.37, minZ: -10.75, maxZ: -3.72 },
   },
   {
@@ -66,7 +66,7 @@ export const ZONES: ZoneDef[] = [
     label: 'Storage / Tea Room',
     subtitle: '#09-32 Lounge & Stairs',
     badgeColor: '#5D646B',
-    focusPos: [1.45, -9.55],
+    focusPos: [2.15, -9.25],
     bounds: { minX: 0.0, maxX: 3.7, minZ: -10.55, maxZ: -7.2 },
   },
   {

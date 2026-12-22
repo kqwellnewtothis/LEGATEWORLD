@@ -138,26 +138,29 @@ export const OBSTACLES: ObstacleBox[] = [
   { minX: 2.82, maxX: 3.76, minZ: -11.78, maxZ: -11.66 }, // North landing parapet (behind fridge)
 
   // ---- #09-32 Major Furniture (Photo-Accurate & Wide Central Floor) ----
-  // Product / Purchase / IT desk cluster (East-West 3.40m W x 1.30m D at 3.15, -1.45)
-  { minX: 1.42, maxX: 4.88, minZ: -2.14, maxZ: -0.76 },
+  // Product / Purchase / IT desk cluster (North-South 1.35m W x 2.50m D at 3.6, -1.65)
+  { minX: 2.9, maxX: 4.3, minZ: -2.93, maxZ: -0.37 },
   // White photocopier, black shelf & Lyreco stack parked directly against Accounts & HR orange exterior wall
   { minX: 5.54, maxX: 6.24, minZ: -2.42, maxZ: -0.18 },
   // Standing brass sales gong & bell tucked flush against green grass wall near entrance
   { minX: 0.08, maxX: 0.34, minZ: -4.55, maxZ: -3.72 },
-  // Central Marketing 3-desk row (aligned with 6-seater & foot of stairs)
-  { minX: 1.9, maxX: 2.66, minZ: -9.12, maxZ: -6.78 },
-  // Marketing/Drafter 6-seater (directly parallel & back-to-back, ~1.5m central aisle)
-  { minX: 4.85, maxX: 6.15, minZ: -9.12, maxZ: -6.78 },
-  // Low credenza tucked flush along Lady Boss frosted glass
-  { minX: 7.38, maxX: 7.86, minZ: -7.25, maxZ: -6.04 },
-  // Stacked stools tucked flush against CNY-knot North partition wall
-  { minX: 4.05, maxX: 5.15, minZ: -10.68, maxZ: -10.16 },
+  // Marketing 3-desk row flush alongside green grass wall (Z: -4.60..-7.20)
+  { minX: 0.14, maxX: 0.98, minZ: -7.22, maxZ: -4.58 },
+  // Tall black shelving cabinet at North end of Marketing 3-desk row
+  { minX: 0.42, maxX: 1.02, minZ: -8.42, maxZ: -7.24 },
+  // South low dark-wood credenza + stacked lime stools, return table & orange cart
+  { minX: 3.16, maxX: 5.66, minZ: -5.38, maxZ: -4.72 },
+  { minX: 3.92, maxX: 5.66, minZ: -6.32, maxZ: -5.34 },
+  // Marketing/Drafter 6-seater continuing North across Boss room (X: 3.93..5.31, Z: -6.30..-9.38)
+  { minX: 3.9, maxX: 5.34, minZ: -9.4, maxZ: -6.28 },
+  // Low wooden cabinet + grey/pink stools tucked flush against CNY-knot North partition wall
+  { minX: 4.0, maxX: 5.75, minZ: -10.7, maxZ: -10.24 },
   // Operations Team 10-seater block (5.10m x 1.30m), 3 wooden cabinets, & SO printer desk
   { minX: 5.52, maxX: 10.68, minZ: -13.68, maxZ: -12.32 },
   { minX: 3.76, maxX: 4.18, minZ: -14.95, maxZ: -11.95 },
   { minX: 5.08, maxX: 5.78, minZ: -11.4, maxZ: -10.82 },
-  // Accounts & HR 6-seater cluster (shifted slightly East), West glass cabinets & NW filing/cart corner
-  { minX: 8.2, maxX: 10.5, minZ: -2.41, maxZ: -1.15 },
+  // Accounts & HR 6-seater cluster (shifted North for comfortable South clearance), West cabinets & NW corner
+  { minX: 8.2, maxX: 10.5, minZ: -2.64, maxZ: -1.4 },
   { minX: 6.4, maxX: 6.92, minZ: -3.56, maxZ: -0.2 },
   // Lady Boss rotated N-S Desk & East cutaway shelving
   { minX: 9.08, maxX: 9.96, minZ: -6.92, maxZ: -5.24 },
@@ -165,9 +168,9 @@ export const OBSTACLES: ObstacleBox[] = [
   // Boss rotated N-S Desk & East cutaway shelving
   { minX: 8.92, maxX: 9.84, minZ: -10.05, maxZ: -8.25 },
   { minX: 10.96, maxX: 11.45, minZ: -10.45, maxZ: -7.85 },
-  // Tea Room seating + jug & North shelf/blind stand (tucked into recess so cx = 1.40 stays open)
-  { minX: -0.16, maxX: 1.16, minZ: -9.1, maxZ: -7.54 },
-  { minX: 0.0, maxX: 1.18, minZ: -10.42, maxZ: -9.9 },
+  // Tea Room seating + jug & North shelf/blind stand (cleanly North of tall black cabinet)
+  { minX: -0.12, maxX: 1.16, minZ: -9.76, maxZ: -8.5 },
+  { minX: 0.0, maxX: 1.18, minZ: -10.42, maxZ: -9.98 },
   // 6x3 Black-and-white locker bank back-to-back with Tea Room partition facing grey toilet door
   { minX: 0.06, maxX: 1.9, minZ: -11.04, maxZ: -10.58 },
   // Pantry black Toshiba fridge directly behind staircase, countertop, & Happie water dispenser
