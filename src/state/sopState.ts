@@ -56,7 +56,7 @@ export const SOP_STATIONS: Record<SopStationId, SopStationMeta> = {
     id: 'operations',
     label: 'Operations SO Printer',
     shortTag: 'Step 2',
-    pos: [4.55, 2.0, -11.65],
+    pos: [4.55, 1.35, -11.65],
     radius: 2.0,
     color: '#FB8C00',
     zoneId: 'operations',

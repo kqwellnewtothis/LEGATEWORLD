@@ -24,7 +24,7 @@ export const ZONES: ZoneDef[] = [
     label: 'Marketing & Drafter',
     subtitle: '#09-32 Central Open Floor',
     badgeColor: '#FB8C00',
-    focusPos: [3.1, -6.5],
+    focusPos: [3.25, -6.2],
     bounds: { minX: 0.0, maxX: 7.37, minZ: -10.75, maxZ: -3.72 },
   },
   {
@@ -42,7 +42,7 @@ export const ZONES: ZoneDef[] = [
     subtitle: 'Deposit, Synergix & Invoice',
     badgeColor: '#0E8A72',
     sopTag: 'SOP Steps 3 & 6',
-    focusPos: [7.25, -2.95],
+    focusPos: [7.55, -2.95],
     bounds: { minX: 6.32, maxX: 11.5, minZ: -3.61, maxZ: 0.0 },
   },
   {
@@ -58,7 +58,7 @@ export const ZONES: ZoneDef[] = [
     label: 'Boss Room',
     subtitle: '#09-32 Executive Suite',
     badgeColor: '#8B5A32',
-    focusPos: [7.85, -8.3],
+    focusPos: [8.15, -8.3],
     bounds: { minX: 7.37, maxX: 11.5, minZ: -10.75, maxZ: -7.55 },
   },
   {

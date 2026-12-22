@@ -119,7 +119,7 @@ export class IsometricCameraController {
         this.desiredFrustum = 12.5;
         break;
       case 'operations':
-        this.presetCenter = new THREE.Vector3(7.25, 2.0, -12.6);
+        this.presetCenter = new THREE.Vector3(7.25, 1.35, -12.6);
         this.desiredFrustum = 10.5;
         break;
     }
