@@ -1,6 +1,6 @@
 import type { ZoneDef, ZoneId } from './types';
 
-export const PLAYER_SPAWN: [number, number] = [1.05, -3.25];
+export const PLAYER_SPAWN: [number, number] = [1.55, -3.15];
 
 export const ZONES: ZoneDef[] = [
   {
@@ -24,7 +24,7 @@ export const ZONES: ZoneDef[] = [
     label: 'Marketing & Drafter',
     subtitle: '#09-32 Central Open Floor',
     badgeColor: '#FB8C00',
-    focusPos: [2.48, -6.55],
+    focusPos: [3.52, -7.25],
     bounds: { minX: 0.0, maxX: 7.37, minZ: -10.75, maxZ: -3.72 },
   },
   {
@@ -66,7 +66,7 @@ export const ZONES: ZoneDef[] = [
     label: 'Storage / Tea Room',
     subtitle: '#09-32 Lounge & Stairs',
     badgeColor: '#5D646B',
-    focusPos: [2.15, -9.25],
+    focusPos: [1.4, -9.45],
     bounds: { minX: 0.0, maxX: 3.7, minZ: -10.55, maxZ: -7.2 },
   },
   {

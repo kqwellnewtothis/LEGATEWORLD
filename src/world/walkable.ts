@@ -67,8 +67,8 @@ export function getFloorHeight(x: number, z: number): number {
 export const WALK_RECTS: WalkRect[] = [
   // #09-32 full interior footprint
   { minX: 0.0, maxX: 11.5, minZ: -15.0, maxZ: 0.0 },
-  // Entrance doorway bridge (exact cutout Z: -2.57..-3.67)
-  { minX: -0.25, maxX: 0.25, minZ: -3.65, maxZ: -2.59 },
+  // Entrance doorway bridge (exact cutout Z: -2.57..-3.67 through X: 0.00..0.75 protruding wall)
+  { minX: -0.25, maxX: 0.9, minZ: -3.65, maxZ: -2.59 },
   // Exterior entrance landing
   { minX: -1.75, maxX: 0.0, minZ: -4.2, maxZ: -2.0 },
   // Main skybridge to hub plaza
@@ -103,9 +103,11 @@ export const OBSTACLES: ObstacleBox[] = [
   { minX: 11.4, maxX: 11.6, minZ: -15.1, maxZ: 0.1 }, // East cutaway wall
   { minX: -0.1, maxX: 11.6, minZ: -15.1, maxZ: -14.9 }, // North wall
 
-  // West Grass Wall with Entrance Doorway OPEN at Z: -2.57..-3.67
-  { minX: -0.1, maxX: 0.12, minZ: -2.57, maxZ: 0.1 },
-  { minX: -0.1, maxX: 0.12, minZ: -15.1, maxZ: -3.67 },
+  // Protruding Green Grass Wall (X: 0.00..0.78) with recessed Entrance Doorway OPEN at Z: -2.57..-3.67
+  { minX: -0.1, maxX: 0.78, minZ: -2.57, maxZ: 0.1 },
+  { minX: -0.1, maxX: 0.78, minZ: -7.24, maxZ: -3.67 },
+  // Recessed Tea Room & Pantry West exterior wall (at X = 0.00, Z: -7.20..-15.0)
+  { minX: -0.1, maxX: 0.12, minZ: -15.1, maxZ: -7.2 },
 
   // ---- Interior Room Partition Walls (doorways open!) ----
   // Accounts & HR West wall CLOSED completely Z: 0..-3.61 (ONLY North doorway OPEN at Z = -3.61, X: 6.41..7.90!)
@@ -142,19 +144,19 @@ export const OBSTACLES: ObstacleBox[] = [
   { minX: 2.9, maxX: 4.3, minZ: -2.93, maxZ: -0.37 },
   // White photocopier, black shelf & Lyreco stack parked directly against Accounts & HR orange exterior wall
   { minX: 5.54, maxX: 6.24, minZ: -2.42, maxZ: -0.18 },
-  // Standing brass sales gong & bell tucked flush against green grass wall near entrance
-  { minX: 0.08, maxX: 0.34, minZ: -4.55, maxZ: -3.72 },
-  // Marketing 3-desk row flush alongside green grass wall (Z: -4.60..-7.20)
-  { minX: 0.14, maxX: 0.98, minZ: -7.22, maxZ: -4.58 },
-  // Tall black shelving cabinet at North end of Marketing 3-desk row
-  { minX: 0.42, maxX: 1.02, minZ: -8.42, maxZ: -7.24 },
-  // South low dark-wood credenza + stacked lime stools, return table & orange cart
-  { minX: 3.16, maxX: 5.66, minZ: -5.38, maxZ: -4.72 },
-  { minX: 3.92, maxX: 5.66, minZ: -6.32, maxZ: -5.34 },
-  // Marketing/Drafter 6-seater continuing North across Boss room (X: 3.93..5.31, Z: -6.30..-9.38)
-  { minX: 3.9, maxX: 5.34, minZ: -9.4, maxZ: -6.28 },
+  // Standing brass sales gong & bell mounted flush on protruding X = 0.75 grass wall
+  { minX: 0.76, maxX: 1.04, minZ: -4.55, maxZ: -3.72 },
+  // Marketing 3-desk row shifted inward (X: 1.68..2.44, Z: -4.65..-7.25)
+  { minX: 1.66, maxX: 2.46, minZ: -7.28, maxZ: -4.62 },
+  // Tall black shelving cabinet at North end of Marketing row (aligned with staircase N-S line)
+  { minX: 1.78, maxX: 2.38, minZ: -8.48, maxZ: -7.28 },
+  // South low dark-wood credenza + stacked lime stools, return table & orange cart (shifted East)
+  { minX: 3.92, maxX: 6.22, minZ: -5.3, maxZ: -4.66 },
+  { minX: 4.56, maxX: 6.22, minZ: -6.22, maxZ: -5.26 },
+  // Marketing/Drafter 6-seater shifted East (X: 4.59..5.93, Z: -6.20..-9.24, before stair foot!)
+  { minX: 4.56, maxX: 5.96, minZ: -9.27, maxZ: -6.18 },
   // Low wooden cabinet + grey/pink stools tucked flush against CNY-knot North partition wall
-  { minX: 4.0, maxX: 5.75, minZ: -10.7, maxZ: -10.24 },
+  { minX: 4.68, maxX: 6.48, minZ: -10.7, maxZ: -10.24 },
   // Operations Team 10-seater block (5.10m x 1.30m), 3 wooden cabinets, & SO printer desk
   { minX: 5.52, maxX: 10.68, minZ: -13.68, maxZ: -12.32 },
   { minX: 3.76, maxX: 4.18, minZ: -14.95, maxZ: -11.95 },
@@ -168,9 +170,9 @@ export const OBSTACLES: ObstacleBox[] = [
   // Boss rotated N-S Desk & East cutaway shelving
   { minX: 8.92, maxX: 9.84, minZ: -10.05, maxZ: -8.25 },
   { minX: 10.96, maxX: 11.45, minZ: -10.45, maxZ: -7.85 },
-  // Tea Room seating + jug & North shelf/blind stand (cleanly North of tall black cabinet)
-  { minX: -0.12, maxX: 1.16, minZ: -9.76, maxZ: -8.5 },
-  { minX: 0.0, maxX: 1.18, minZ: -10.42, maxZ: -9.98 },
+  // Recessed Tea Room armchair + table + jug & North shelf/blind stand (keeps cx = 1.40 open)
+  { minX: 0.08, maxX: 1.12, minZ: -9.12, maxZ: -7.55 },
+  { minX: 0.08, maxX: 1.15, minZ: -10.4, maxZ: -9.98 },
   // 6x3 Black-and-white locker bank back-to-back with Tea Room partition facing grey toilet door
   { minX: 0.06, maxX: 1.9, minZ: -11.04, maxZ: -10.58 },
   // Pantry black Toshiba fridge directly behind staircase, countertop, & Happie water dispenser
