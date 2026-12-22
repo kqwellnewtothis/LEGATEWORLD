@@ -32,9 +32,9 @@ import type {
 import {
   findPath,
   getFloorHeight,
+  isOnMezzanine,
   MEZZANINE_HEIGHT,
   moveWithSlide,
-  OPS_MEZZ_BOUNDS,
   STAIR_BOUNDS,
 } from '../world/walkable';
 import { getZoneAt, getZoneById, PLAYER_SPAWN } from '../world/zones';
@@ -590,10 +590,7 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
           let hitY = 0;
           if (
             raycaster.ray.intersectPlane(mezzPlane, hitPoint) &&
-            hitPoint.x >= OPS_MEZZ_BOUNDS.minX &&
-            hitPoint.x <= OPS_MEZZ_BOUNDS.maxX &&
-            hitPoint.z >= OPS_MEZZ_BOUNDS.minZ &&
-            hitPoint.z <= OPS_MEZZ_BOUNDS.maxZ
+            isOnMezzanine(hitPoint.x, hitPoint.z)
           ) {
             hasHit = true;
             hitY = MEZZANINE_HEIGHT;

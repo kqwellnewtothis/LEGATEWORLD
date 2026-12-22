@@ -4,32 +4,48 @@ import type { HostPhase, ObstacleBox, WalkRect } from './types';
 export const MEZZANINE_HEIGHT = 2.0;
 
 export const OPS_MEZZ_BOUNDS = {
-  minX: 3.05,
+  minX: 3.7,
   maxX: 11.5,
   minZ: -15.0,
   maxZ: -10.75,
 } as const;
 
 export const STAIR_BOUNDS = {
-  minX: 3.08,
-  maxX: 4.13,
-  bottomZ: -7.85,
+  minX: 2.74,
+  maxX: 3.68,
+  bottomZ: -8.0,
   topZ: -10.75,
 } as const;
 
+export const STAIR_LANDING_BOUNDS = {
+  minX: 2.74,
+  maxX: 3.72,
+  minZ: -11.7,
+  maxZ: -10.75,
+} as const;
+
+export function isOnMezzanine(x: number, z: number): boolean {
+  const inOps =
+    x >= OPS_MEZZ_BOUNDS.minX &&
+    x <= OPS_MEZZ_BOUNDS.maxX &&
+    z >= OPS_MEZZ_BOUNDS.minZ &&
+    z <= OPS_MEZZ_BOUNDS.maxZ;
+  const inLanding =
+    x >= STAIR_LANDING_BOUNDS.minX &&
+    x <= STAIR_LANDING_BOUNDS.maxX &&
+    z >= STAIR_LANDING_BOUNDS.minZ &&
+    z <= STAIR_LANDING_BOUNDS.maxZ;
+  return inOps || inLanding;
+}
+
 /**
  * Returns the walkable floor height Y at world position (x, z):
- * - 2.0 inside the Operations Team mezzanine
+ * - 2.0 inside the Operations Team mezzanine or elevated stair top landing
  * - Linearly interpolated 0 -> 2.0 along the black metal staircase
  * - 0 everywhere else (ground floor & exterior islands)
  */
 export function getFloorHeight(x: number, z: number): number {
-  if (
-    x >= OPS_MEZZ_BOUNDS.minX &&
-    x <= OPS_MEZZ_BOUNDS.maxX &&
-    z >= OPS_MEZZ_BOUNDS.minZ &&
-    z <= OPS_MEZZ_BOUNDS.maxZ
-  ) {
+  if (isOnMezzanine(x, z)) {
     return MEZZANINE_HEIGHT;
   }
   if (
@@ -92,10 +108,8 @@ export const OBSTACLES: ObstacleBox[] = [
   { minX: -0.1, maxX: 0.12, minZ: -15.1, maxZ: -3.67 },
 
   // ---- Interior Room Partition Walls (doorways open!) ----
-  // Product/IT orange accent partition wall (open above Z: -2.35)
-  { minX: 4.74, maxX: 4.92, minZ: -2.35, maxZ: 0.0 },
-  // Accounts & HR West wall (1.70 m doorway OPEN at Z: -1.91..-3.61)
-  { minX: 6.23, maxX: 6.41, minZ: -1.91, maxZ: 0.0 },
+  // Accounts & HR West exterior orange accent wall (wide doorway OPEN at Z: -2.15..-3.55)
+  { minX: 6.23, maxX: 6.41, minZ: -2.15, maxZ: 0.0 },
   // Accounts & HR North wall (gap OPEN at X: 6.32..7.90)
   { minX: 7.9, maxX: 11.5, minZ: -3.7, maxZ: -3.52 },
   // Lady Boss South wall
@@ -106,39 +120,42 @@ export const OBSTACLES: ObstacleBox[] = [
   { minX: 7.37, maxX: 11.5, minZ: -7.64, maxZ: -7.46 },
   // Boss West frosted glass (doorway OPEN at Z: -7.8..-8.8)
   { minX: 7.29, maxX: 7.45, minZ: -10.75, maxZ: -8.8 },
-  // Operations South wall (slim stair doorway OPEN at X: 3.08..4.13)
-  { minX: 4.2, maxX: 11.5, minZ: -10.84, maxZ: -10.66 },
-  // Operations West wall (separates Pantry)
-  { minX: 2.96, maxX: 3.14, minZ: -15.0, maxZ: -10.75 },
-  // Tea Room / Toilet partial wall
-  { minX: 0.0, maxX: 2.0, minZ: -10.64, maxZ: -10.46 },
-  // Toilet east wall & stall wall (door open at X: 1.05..1.85)
-  { minX: 1.96, maxX: 2.14, minZ: -15.0, maxZ: -10.55 },
-  { minX: 0.0, maxX: 1.05, minZ: -12.74, maxZ: -12.56 },
+  // Operations South wall (CNY knot wall, aligned right of stair landing X = 3.70)
+  { minX: 3.7, maxX: 11.5, minZ: -10.84, maxZ: -10.66 },
+  // Operations West wall (North of elevated stair doorway Z: -10.75..-11.66)
+  { minX: 3.64, maxX: 3.78, minZ: -15.0, maxZ: -11.66 },
+  // Tea Room concrete North partition
+  { minX: 0.0, maxX: 1.9, minZ: -10.6, maxZ: -10.42 },
+  // Toilet East wall (starts at Z = -12.65 so locker/toilet alcove is open from Pantry corridor)
+  { minX: 1.82, maxX: 1.96, minZ: -15.0, maxZ: -12.65 },
+  // Toilet South wall with grey door OPEN at X: 0.85..1.65
+  { minX: 0.0, maxX: 0.85, minZ: -12.74, maxZ: -12.56 },
+  { minX: 1.65, maxX: 1.96, minZ: -12.74, maxZ: -12.56 },
 
-  // Slim 1.05m black metal staircase side handrails (keeps X: 3.08..4.13 wide open)
-  { minX: 2.98, maxX: 3.08, minZ: -10.75, maxZ: -7.85 },
-  { minX: 4.13, maxX: 4.23, minZ: -10.75, maxZ: -7.85 },
+  // Relocated black metal staircase & top landing guardrails in Tea Room -> Pantry corridor
+  { minX: 2.64, maxX: 2.74, minZ: -11.72, maxZ: -8.0 }, // West rail (keeps X: 2.74..3.68 open)
+  { minX: 3.68, maxX: 3.78, minZ: -10.75, maxZ: -8.0 }, // East rail/wall along stair run
+  { minX: 2.64, maxX: 3.76, minZ: -11.78, maxZ: -11.66 }, // North landing parapet (behind fridge)
 
-  // ---- #09-32 Major Furniture (Trimmed ~12–15% & Props Tucked Flush) ----
+  // ---- #09-32 Major Furniture (Photo-Accurate & Wide Central Floor) ----
   // Product / Purchase / IT desk cluster (1.18m W x 2.40m D)
   { minX: 1.42, maxX: 2.68, minZ: -2.84, maxZ: -0.36 },
-  // Copier, black shelf & Lyreco stack tucked flush against orange wall
-  { minX: 4.08, maxX: 4.78, minZ: -2.14, maxZ: -0.26 },
-  // Orange rolling cart tucked flush on East side of Product/IT orange wall
-  { minX: 4.9, maxX: 5.4, minZ: -0.75, maxZ: -0.15 },
-  // Central Marketing 3-desk row (0.72m W x 2.20m D)
-  { minX: 1.04, maxX: 1.86, minZ: -6.75, maxZ: -4.45 },
-  // Central Marketing/Drafter 6-seater (1.24m W x 2.18m D)
-  { minX: 4.92, maxX: 6.24, minZ: -9.48, maxZ: -7.22 },
+  // White photocopier, black shelf & Lyreco stack parked directly against Accounts & HR orange wall
+  { minX: 5.54, maxX: 6.24, minZ: -2.02, maxZ: -0.14 },
+  // Standing brass sales gong & bell tucked flush against green grass wall near entrance
+  { minX: 0.08, maxX: 0.34, minZ: -4.55, maxZ: -3.72 },
+  // Central Marketing 3-desk row beside grass wall (clean ~0.9m aisle)
+  { minX: 1.08, maxX: 1.84, minZ: -6.75, maxZ: -4.55 },
+  // Central Marketing/Drafter 6-seater in central open bay
+  { minX: 5.06, maxX: 6.34, minZ: -9.45, maxZ: -7.22 },
   // Low credenza tucked flush along Lady Boss frosted glass
   { minX: 7.38, maxX: 7.86, minZ: -7.25, maxZ: -6.04 },
-  // Stacked stools tucked flush against North partition wall
-  { minX: 4.3, maxX: 5.55, minZ: -10.68, maxZ: -10.12 },
-  // Operations Team 10-seater block (5.20m x 1.30m), 3 wooden cabinets, & printer desk
-  { minX: 5.1, maxX: 10.4, minZ: -13.64, maxZ: -12.26 },
-  { minX: 3.08, maxX: 3.5, minZ: -14.95, maxZ: -11.55 },
-  { minX: 4.82, maxX: 5.52, minZ: -11.4, maxZ: -10.82 },
+  // Stacked stools tucked flush against CNY-knot North partition wall
+  { minX: 4.05, maxX: 5.15, minZ: -10.68, maxZ: -10.16 },
+  // Operations Team 10-seater block (5.10m x 1.30m), 3 wooden cabinets, & SO printer desk
+  { minX: 5.52, maxX: 10.68, minZ: -13.68, maxZ: -12.32 },
+  { minX: 3.76, maxX: 4.18, minZ: -14.95, maxZ: -11.95 },
+  { minX: 5.08, maxX: 5.78, minZ: -11.4, maxZ: -10.82 },
   // Accounts & HR 6-seater cluster (2.24m x 1.18m), glass cabinets, filing cabinet + tucked cart/stool
   { minX: 7.98, maxX: 10.32, minZ: -2.41, maxZ: -1.15 },
   { minX: 8.1, maxX: 11.4, minZ: -3.56, maxZ: -3.14 },
@@ -149,15 +166,16 @@ export const OBSTACLES: ObstacleBox[] = [
   // Boss Desk (1.75m x 0.84m) & shelving
   { minX: 8.54, maxX: 10.36, minZ: -9.6, maxZ: -8.7 },
   { minX: 8.4, maxX: 11.2, minZ: -10.68, maxZ: -10.26 },
-  // Tea Room table, chair, shelf
-  { minX: 0.25, maxX: 1.78, minZ: -9.45, maxZ: -8.15 },
-  { minX: 0.1, maxX: 0.65, minZ: -7.88, maxZ: -7.28 },
-  { minX: 0.12, maxX: 1.82, minZ: -10.48, maxZ: -9.96 },
-  // Pantry fridge & countertop
-  { minX: 2.34, maxX: 3.0, minZ: -12.26, maxZ: -11.5 },
-  { minX: 2.38, maxX: 3.0, minZ: -14.78, maxZ: -13.06 },
-  // Toilet lockers
-  { minX: 0.08, maxX: 0.56, minZ: -12.12, maxZ: -10.72 },
+  // Tea Room table/armchair, white corner cabinet, white shelf + blind stand (keeps X > 1.86 clear)
+  { minX: 0.15, maxX: 1.65, minZ: -9.4, maxZ: -8.15 },
+  { minX: 0.08, maxX: 0.62, minZ: -7.85, maxZ: -7.25 },
+  { minX: 0.1, maxX: 1.78, minZ: -10.44, maxZ: -9.88 },
+  // 6x3 Black-and-white locker bank back-to-back with Tea Room partition facing grey toilet door
+  { minX: 0.06, maxX: 1.9, minZ: -11.04, maxZ: -10.58 },
+  // Pantry black Toshiba fridge directly behind staircase, countertop, & Happie water dispenser
+  { minX: 2.98, maxX: 3.66, minZ: -12.5, maxZ: -11.78 },
+  { minX: 3.04, maxX: 3.66, minZ: -14.88, maxZ: -12.6 },
+  { minX: 1.88, maxX: 2.2, minZ: -13.24, maxZ: -12.86 },
 
   // ---- Exterior Islands ----
   // Giant Hypermarket aisles, butcher counter, POS lane, trolleys

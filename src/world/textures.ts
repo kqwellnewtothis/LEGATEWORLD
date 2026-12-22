@@ -893,3 +893,175 @@ export function createTargetChipTexture(
   return { texture, aspect: w / h };
 }
 
+/**
+ * Black felt certificate pinboard mounted on the signature green grass wall
+ * (two tidy rows of bizSAFE / Enterprise SG / CaseTrust / Code of Honour certificates).
+ */
+export function createCertificatePinboardTexture(
+  registry: TextureRegistry,
+): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(384, 176);
+
+  // Matte black outer frame
+  ctx.fillStyle = '#0D0F12';
+  ctx.fillRect(0, 0, 384, 176);
+  // Deep charcoal felt board interior
+  ctx.fillStyle = '#191D23';
+  ctx.fillRect(8, 8, 368, 160);
+
+  // Subtle fabric dots grid
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
+  for (let y = 16; y < 166; y += 12) {
+    for (let x = 16; x < 372; x += 12) {
+      ctx.fillRect(x, y, 2, 2);
+    }
+  }
+
+  // Row 1 & Row 2 certificates (varying real-world proportions)
+  const certs: Array<{
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    bg: string;
+    border?: string;
+    accent?: string;
+    pinColor: string;
+  }> = [
+    // Row 1
+    { x: 18, y: 18, w: 68, h: 64, bg: '#FAF7F0', border: '#B91C1C', accent: '#1E293B', pinColor: '#3B82F6' },
+    { x: 98, y: 18, w: 58, h: 64, bg: '#F5F3EC', accent: '#334155', pinColor: '#F59E0B' },
+    { x: 168, y: 18, w: 62, h: 64, bg: '#FFFFFF', accent: '#16A34A', pinColor: '#3B82F6' },
+    { x: 242, y: 18, w: 62, h: 64, bg: '#F8F7F2', accent: '#0F172A', pinColor: '#3B82F6' },
+    { x: 314, y: 18, w: 52, h: 64, bg: '#FFFFFF', accent: '#B45309', pinColor: '#FACC15' },
+    // Row 2
+    { x: 20, y: 94, w: 66, h: 62, bg: '#FFFFFF', accent: '#2563EB', pinColor: '#3B82F6' },
+    { x: 98, y: 94, w: 80, h: 62, bg: '#FAF8F2', accent: '#64748B', pinColor: '#F59E0B' },
+    { x: 190, y: 94, w: 68, h: 62, bg: '#FFFFFF', border: '#0F172A', accent: '#475569', pinColor: '#3B82F6' },
+    { x: 270, y: 94, w: 94, h: 62, bg: '#FFFDF5', border: '#DC2626', accent: '#D97706', pinColor: '#3B82F6' },
+  ];
+
+  for (const c of certs) {
+    ctx.fillStyle = c.bg;
+    ctx.fillRect(c.x, c.y, c.w, c.h);
+
+    if (c.border) {
+      ctx.strokeStyle = c.border;
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(c.x + 1, c.y + 1, c.w - 2, c.h - 2);
+    }
+
+    // Header band / crest mark
+    ctx.fillStyle = c.accent ?? '#334155';
+    ctx.fillRect(c.x + 8, c.y + 10, c.w - 16, 6);
+
+    // Faux printed lines
+    ctx.fillStyle = 'rgba(30, 41, 59, 0.35)';
+    for (let ly = c.y + 24; ly < c.y + c.h - 14; ly += 8) {
+      ctx.fillRect(c.x + 8, ly, c.w - 18 - ((ly * 7) % 10), 2.5);
+    }
+
+    // Gold/red seal stamp on last certificate (CaseTrust / Enterprise SG crest)
+    if (c.border === '#DC2626' || c.border === '#B91C1C') {
+      ctx.fillStyle = '#D97706';
+      ctx.beginPath();
+      ctx.arc(c.x + c.w - 14, c.y + c.h - 14, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#DC2626';
+      ctx.beginPath();
+      ctx.arc(c.x + c.w - 14, c.y + c.h - 14, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Bright magnet pins at top corners
+    ctx.fillStyle = c.pinColor;
+    ctx.beginPath();
+    ctx.arc(c.x + 5, c.y + 5, 3.2, 0, Math.PI * 2);
+    ctx.arc(c.x + c.w - 5, c.y + 5, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  return finishTexture(registry, canvas);
+}
+
+/**
+ * Framed eagle sunset artwork mounted above the certificate pinboard on the grass wall.
+ */
+export function createEagleSunsetTexture(
+  registry: TextureRegistry,
+): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(320, 144);
+
+  // Off-white matte border
+  ctx.fillStyle = '#EFE9DD';
+  ctx.fillRect(0, 0, 320, 144);
+
+  // Warm sunset sky gradient
+  const grad = ctx.createLinearGradient(16, 16, 16, 128);
+  grad.addColorStop(0, '#FDE68A');
+  grad.addColorStop(0.35, '#F59E0B');
+  grad.addColorStop(0.75, '#EA580C');
+  grad.addColorStop(1, '#7C2D12');
+  ctx.fillStyle = grad;
+  ctx.fillRect(14, 14, 292, 116);
+
+  // Glowing low sun disc
+  ctx.fillStyle = 'rgba(255, 251, 235, 0.88)';
+  ctx.beginPath();
+  ctx.arc(178, 92, 34, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Horizontal cloud streaks
+  ctx.fillStyle = 'rgba(254, 215, 170, 0.35)';
+  ctx.fillRect(28, 36, 98, 6);
+  ctx.fillRect(184, 28, 92, 5);
+  ctx.fillRect(46, 56, 74, 4);
+
+  // Dark mountain & pine tree ridge silhouette along bottom
+  ctx.fillStyle = '#291711';
+  ctx.beginPath();
+  ctx.moveTo(14, 130);
+  ctx.lineTo(14, 96);
+  ctx.lineTo(52, 82);
+  ctx.lineTo(88, 94);
+  ctx.lineTo(132, 76);
+  ctx.lineTo(168, 100);
+  ctx.lineTo(222, 88);
+  ctx.lineTo(266, 98);
+  ctx.lineTo(306, 84);
+  ctx.lineTo(306, 130);
+  ctx.closePath();
+  ctx.fill();
+
+  // Soaring silhouetted eagle flying across the sunset
+  ctx.fillStyle = '#1C1917';
+  ctx.beginPath();
+  ctx.moveTo(116, 62);
+  // Left wing swept high
+  ctx.quadraticCurveTo(88, 30, 56, 36);
+  ctx.quadraticCurveTo(78, 52, 102, 66);
+  // Body & tail
+  ctx.lineTo(126, 78);
+  ctx.lineTo(146, 84);
+  ctx.lineTo(138, 70);
+  // Right wing swept outward
+  ctx.quadraticCurveTo(166, 46, 198, 48);
+  ctx.quadraticCurveTo(170, 62, 146, 68);
+  ctx.closePath();
+  ctx.fill();
+
+  // Subtle head / beak highlight
+  ctx.fillStyle = '#44403C';
+  ctx.beginPath();
+  ctx.arc(143, 66, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Inner dark matting edge
+  ctx.strokeStyle = 'rgba(28, 25, 23, 0.25)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(14, 14, 292, 116);
+
+  return finishTexture(registry, canvas);
+}
+
+
