@@ -24,7 +24,7 @@ export const ZONES: ZoneDef[] = [
     label: 'Marketing & Drafter',
     subtitle: '#09-32 Central Open Floor',
     badgeColor: '#FB8C00',
-    focusPos: [3.52, -7.25],
+    focusPos: [4.25, -7.4],
     bounds: { minX: 0.0, maxX: 7.37, minZ: -10.75, maxZ: -3.72 },
   },
   {
@@ -50,7 +50,7 @@ export const ZONES: ZoneDef[] = [
     label: 'Lady Boss Room',
     subtitle: '#09-32 Executive Suite',
     badgeColor: '#E67E22',
-    focusPos: [8.35, -5.3],
+    focusPos: [8.35, -6.95],
     bounds: { minX: 7.92, maxX: 11.5, minZ: -7.55, maxZ: -4.55 },
   },
   {

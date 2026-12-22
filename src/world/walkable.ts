@@ -116,12 +116,12 @@ export const OBSTACLES: ObstacleBox[] = [
   { minX: 7.9, maxX: 11.5, minZ: -3.7, maxZ: -3.52 },
   // Lady Boss South wall
   { minX: 7.92, maxX: 11.5, minZ: -4.64, maxZ: -4.46 },
-  // Lady Boss West frosted glass (doorway OPEN at Z: -4.8..-5.8)
-  { minX: 7.84, maxX: 8.0, minZ: -7.55, maxZ: -5.8 },
+  // Lady Boss West frosted glass (doorway OPEN on North at Z: -6.40..-7.46, solid glass South)
+  { minX: 7.84, maxX: 8.0, minZ: -6.4, maxZ: -4.55 },
   // Shared Boss / Lady Boss wall
   { minX: 7.37, maxX: 11.5, minZ: -7.64, maxZ: -7.46 },
-  // Boss West frosted glass (doorway OPEN at Z: -7.8..-8.8)
-  { minX: 7.29, maxX: 7.45, minZ: -10.75, maxZ: -8.8 },
+  // Boss West frosted glass (doorway OPEN on South at Z: -7.64..-8.70, solid glass North)
+  { minX: 7.29, maxX: 7.45, minZ: -10.75, maxZ: -8.7 },
   // Operations South wall (CNY knot wall, aligned right of stair landing X = 3.70)
   { minX: 3.7, maxX: 11.5, minZ: -10.84, maxZ: -10.66 },
   // Operations West wall (North of elevated stair doorway Z: -10.75..-11.66)
@@ -134,9 +134,9 @@ export const OBSTACLES: ObstacleBox[] = [
   { minX: 0.0, maxX: 0.85, minZ: -12.74, maxZ: -12.56 },
   { minX: 1.65, maxX: 1.96, minZ: -12.74, maxZ: -12.56 },
 
-  // Compact 4-step black metal staircase & top landing guardrails in Tea Room -> Pantry corridor
-  { minX: 2.82, maxX: 2.9, minZ: -11.72, maxZ: -9.5 }, // West rail (keeps X: 2.90..3.68 open)
-  { minX: 3.68, maxX: 3.76, minZ: -10.75, maxZ: -9.5 }, // East rail/wall along stair run
+  // Compact 4-step black metal staircase & top landing guardrails (maxZ=-9.68 keeps cz=-9.40 open)
+  { minX: 2.82, maxX: 2.9, minZ: -11.72, maxZ: -9.68 }, // West rail (keeps X: 2.90..3.68 open)
+  { minX: 3.68, maxX: 3.76, minZ: -10.75, maxZ: -9.68 }, // East rail/wall along stair run
   { minX: 2.82, maxX: 3.76, minZ: -11.78, maxZ: -11.66 }, // North landing parapet (behind fridge)
 
   // ---- #09-32 Major Furniture (Photo-Accurate & Wide Central Floor) ----
@@ -146,15 +146,15 @@ export const OBSTACLES: ObstacleBox[] = [
   { minX: 5.54, maxX: 6.24, minZ: -2.42, maxZ: -0.18 },
   // Standing brass sales gong & bell mounted flush on protruding X = 0.75 grass wall
   { minX: 0.76, maxX: 1.04, minZ: -4.55, maxZ: -3.72 },
-  // Marketing 3-desk row shifted inward (X: 1.68..2.44, Z: -4.65..-7.25)
-  { minX: 1.66, maxX: 2.46, minZ: -7.28, maxZ: -4.62 },
-  // Tall black shelving cabinet at North end of Marketing row (aligned with staircase N-S line)
-  { minX: 1.78, maxX: 2.38, minZ: -8.48, maxZ: -7.28 },
+  // Marketing 3-desk row aligned with tall black cabinet & staircase (X: 2.85..3.59, Z: -5.45..-7.95)
+  { minX: 2.84, maxX: 3.6, minZ: -7.96, maxZ: -5.44 },
+  // Tall black shelving cabinet immediately South of staircase foot (X: 2.94..3.54, Z: -7.95..-9.05)
+  { minX: 2.92, maxX: 3.56, minZ: -9.06, maxZ: -7.94 },
   // South low dark-wood credenza + stacked lime stools, return table & orange cart (shifted East)
-  { minX: 3.92, maxX: 6.22, minZ: -5.3, maxZ: -4.66 },
-  { minX: 4.56, maxX: 6.22, minZ: -6.22, maxZ: -5.26 },
-  // Marketing/Drafter 6-seater shifted East (X: 4.59..5.93, Z: -6.20..-9.24, before stair foot!)
-  { minX: 4.56, maxX: 5.96, minZ: -9.27, maxZ: -6.18 },
+  { minX: 4.42, maxX: 6.4, minZ: -5.34, maxZ: -4.74 },
+  { minX: 4.94, maxX: 6.38, minZ: -6.28, maxZ: -5.3 },
+  // Marketing/Drafter 6-seater shifted East (X: 5.03..6.29, Z: -6.30..-9.20)
+  { minX: 5.0, maxX: 6.32, minZ: -9.22, maxZ: -6.28 },
   // Low wooden cabinet + grey/pink stools tucked flush against CNY-knot North partition wall
   { minX: 4.68, maxX: 6.48, minZ: -10.7, maxZ: -10.24 },
   // Operations Team 10-seater block (5.10m x 1.30m), 3 wooden cabinets, & SO printer desk
