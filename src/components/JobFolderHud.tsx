@@ -19,7 +19,9 @@ export function JobFolderHud({
   onOpenReceipt,
   onResetSop,
 }: JobFolderHudProps) {
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 720 : true,
+  );
   const isComplete = progress.step >= 6;
   const pct = Math.round((progress.step / 6) * 100);
   const stageBadge = isComplete

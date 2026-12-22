@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import {
   getStationActionLabel,
   isZoneIdLockedByPhase,
@@ -44,6 +44,16 @@ interface HudOverlayProps {
   onSendEmote: (emoji: EmoteSymbol) => void;
 }
 
+interface DpadDirs {
+  up: boolean;
+  down: boolean;
+  left: boolean;
+  right: boolean;
+  center: boolean;
+}
+
+const IDLE_DPAD: DpadDirs = { up: false, down: false, left: false, right: false, center: false };
+
 const CAMERA_MODES: Array<{ id: CameraMode; label: string; elementId: string }> = [
   { id: 'isometric', label: 'Isometric', elementId: 'btn-mode-isometric' },
   { id: 'first_person', label: '1st Person', elementId: 'btn-mode-first-person' },
@@ -76,63 +86,95 @@ export function HudOverlay({
 }: HudOverlayProps) {
   const [zonesOpen, setZonesOpen] = useState(false);
   const [hintDismissed, setHintDismissed] = useState(false);
-  const [knobOffset, setKnobOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
-  const joyOriginRef = useRef<{ x: number; y: number; pointerId: number } | null>(null);
+  const [dpadDirs, setDpadDirs] = useState<DpadDirs>(IDLE_DPAD);
+  const dpadPointerIdRef = useRef<number | null>(null);
 
   const isOverview = cameraMode === 'overview';
   const isFirstPerson = cameraMode === 'first_person';
   const outfitSwatch =
     OUTFIT_OPTIONS.find((o) => o.id === avatarConfig.outfit)?.swatch ?? '#FF5E00';
 
+  useEffect(() => {
+    if (!isFirstPerson) {
+      dpadPointerIdRef.current = null;
+      setDpadDirs(IDLE_DPAD);
+      onVirtualMove(0, 0);
+    }
+  }, [isFirstPerson, onVirtualMove]);
+
   const handleSelectZone = (id: ZoneId) => {
     onJumpToZone(id);
     setZonesOpen(false);
   };
 
-  const MAX_JOY_RADIUS = 32;
+  const applyDpadFromPoint = (el: HTMLDivElement, clientX: number, clientY: number) => {
+    const rect = el.getBoundingClientRect();
+    const nx = ((clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
+    const ny = ((clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1;
+    const mag = Math.hypot(nx, ny);
 
-  const updateJoystick = (clientX: number, clientY: number) => {
-    const origin = joyOriginRef.current;
-    if (!origin) return;
-    let dx = clientX - origin.x;
-    let dy = clientY - origin.y;
-    const dist = Math.hypot(dx, dy);
-    if (dist > MAX_JOY_RADIUS) {
-      dx = (dx / dist) * MAX_JOY_RADIUS;
-      dy = (dy / dist) * MAX_JOY_RADIUS;
+    if (mag < 0.22) {
+      setDpadDirs({ up: false, down: false, left: false, right: false, center: true });
+      onVirtualMove(0, 0);
+      return;
     }
-    setKnobOffset({ x: dx, y: dy });
-    onVirtualMove(dx / MAX_JOY_RADIUS, -dy / MAX_JOY_RADIUS);
+
+    let up = ny < -0.33;
+    let down = ny > 0.33;
+    let left = nx < -0.33;
+    let right = nx > 0.33;
+
+    // Narrow ring inside center cell: pick dominant cardinal axis so thumb slides smoothly
+    if (!up && !down && !left && !right) {
+      if (Math.abs(nx) >= Math.abs(ny)) {
+        right = nx > 0;
+        left = nx < 0;
+      } else {
+        down = ny > 0;
+        up = ny < 0;
+      }
+    }
+
+    setDpadDirs({ up, down, left, right, center: false });
+    const rawR = (right ? 1 : 0) - (left ? 1 : 0);
+    const rawF = (up ? 1 : 0) - (down ? 1 : 0);
+    const len = Math.hypot(rawR, rawF);
+    if (len > 0) {
+      onVirtualMove(rawR / len, rawF / len);
+    } else {
+      onVirtualMove(0, 0);
+    }
   };
 
-  const onJoyDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+  const onDpadDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     e.stopPropagation();
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const rect = e.currentTarget.getBoundingClientRect();
-    joyOriginRef.current = {
-      x: rect.left + rect.width * 0.5,
-      y: rect.top + rect.height * 0.5,
-      pointerId: e.pointerId,
-    };
-    updateJoystick(e.clientX, e.clientY);
+    e.preventDefault();
+    if (dpadPointerIdRef.current !== null) return;
+    dpadPointerIdRef.current = e.pointerId;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore synthetic pointer events
+    }
+    applyDpadFromPoint(e.currentTarget, e.clientX, e.clientY);
   };
 
-  const onJoyMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (joyOriginRef.current?.pointerId !== e.pointerId) return;
+  const onDpadMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (dpadPointerIdRef.current !== e.pointerId) return;
     e.stopPropagation();
-    updateJoystick(e.clientX, e.clientY);
+    applyDpadFromPoint(e.currentTarget, e.clientX, e.clientY);
   };
 
-  const onJoyUp = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (joyOriginRef.current?.pointerId !== e.pointerId) return;
+  const onDpadRelease = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (dpadPointerIdRef.current !== e.pointerId) return;
     e.stopPropagation();
-    joyOriginRef.current = null;
-    setKnobOffset({ x: 0, y: 0 });
+    dpadPointerIdRef.current = null;
+    setDpadDirs(IDLE_DPAD);
     onVirtualMove(0, 0);
   };
 
   return (
-    <div className="hud-root" aria-live="polite">
+    <div className={`hud-root ${isFirstPerson ? 'hud-root-fp' : ''}`} aria-live="polite">
       {/* Top Bar */}
       <header className="hud-topbar">
         <div className="hud-left-stack">
@@ -313,26 +355,57 @@ export function HudOverlay({
         </div>
       )}
 
-      {/* Virtual Joystick for 1st Person Mode */}
+      {/* Minecraft PE-Style Translucent D-Pad for 1st Person Mode */}
       {isFirstPerson && (
         <div
-          id="fp-joystick"
-          className="fp-joystick"
+          id="fp-dpad"
+          className="fp-dpad"
           role="application"
-          aria-label="Movement joystick"
-          onPointerDown={onJoyDown}
-          onPointerMove={onJoyMove}
-          onPointerUp={onJoyUp}
-          onPointerCancel={onJoyUp}
+          aria-label="Movement D-pad"
+          onPointerDown={onDpadDown}
+          onPointerMove={onDpadMove}
+          onPointerUp={onDpadRelease}
+          onPointerCancel={onDpadRelease}
+          onLostPointerCapture={onDpadRelease}
         >
-          <span className="joy-arrow joy-up" aria-hidden="true">▲</span>
-          <span className="joy-arrow joy-down" aria-hidden="true">▼</span>
-          <span className="joy-arrow joy-left" aria-hidden="true">◄</span>
-          <span className="joy-arrow joy-right" aria-hidden="true">►</span>
-          <div
-            className="fp-joystick-knob"
-            style={{ transform: `translate(${knobOffset.x}px, ${knobOffset.y}px)` }}
-          />
+          <span className="dpad-spacer" aria-hidden="true" />
+          <span
+            data-dir="up"
+            className={`dpad-key ${dpadDirs.up ? 'dpad-key-active' : ''}`}
+            aria-hidden="true"
+          >
+            ▲
+          </span>
+          <span className="dpad-spacer" aria-hidden="true" />
+          <span
+            data-dir="left"
+            className={`dpad-key ${dpadDirs.left ? 'dpad-key-active' : ''}`}
+            aria-hidden="true"
+          >
+            ◄
+          </span>
+          <span
+            className={`dpad-key dpad-center ${dpadDirs.center ? 'dpad-key-active' : ''}`}
+            aria-hidden="true"
+          >
+            ◆
+          </span>
+          <span
+            data-dir="right"
+            className={`dpad-key ${dpadDirs.right ? 'dpad-key-active' : ''}`}
+            aria-hidden="true"
+          >
+            ►
+          </span>
+          <span className="dpad-spacer" aria-hidden="true" />
+          <span
+            data-dir="down"
+            className={`dpad-key ${dpadDirs.down ? 'dpad-key-active' : ''}`}
+            aria-hidden="true"
+          >
+            ▼
+          </span>
+          <span className="dpad-spacer" aria-hidden="true" />
         </div>
       )}
 
@@ -359,7 +432,7 @@ export function HudOverlay({
               {isFirstPerson ? (
                 <span>
                   <strong>Drag</strong> to look &nbsp;•&nbsp;{' '}
-                  <strong>WASD / Joystick</strong> to walk
+                  <strong>WASD / D-Pad</strong> to walk
                 </span>
               ) : (
                 <span>

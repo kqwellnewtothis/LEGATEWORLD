@@ -110,14 +110,12 @@ export const OBSTACLES: ObstacleBox[] = [
   { minX: -0.1, maxX: 0.12, minZ: -15.1, maxZ: -7.2 },
 
   // ---- Interior Room Partition Walls (doorways open!) ----
-  // Accounts & HR West wall CLOSED completely Z: 0..-3.61 (ONLY North doorway OPEN at Z = -3.61, X: 6.41..7.90!)
-  { minX: 6.23, maxX: 6.41, minZ: -3.68, maxZ: 0.0 },
-  // Accounts & HR North wall (gap OPEN at X: 6.41..7.90)
-  { minX: 7.9, maxX: 11.5, minZ: -3.7, maxZ: -3.52 },
-  // Lady Boss South wall
-  { minX: 7.92, maxX: 11.5, minZ: -4.64, maxZ: -4.46 },
-  // Lady Boss West frosted glass (doorway OPEN on North at Z: -6.40..-7.46, solid glass South)
-  { minX: 7.84, maxX: 8.0, minZ: -6.4, maxZ: -4.55 },
+  // Accounts & HR West wall CLOSED completely Z: 0..-3.85 (ONLY North doorway OPEN at Z = -3.85, X: 6.41..7.92!)
+  { minX: 6.23, maxX: 6.41, minZ: -3.92, maxZ: 0.0 },
+  // Shared Accounts & HR North / Lady Boss South wall (Accounts doorway OPEN at X: 6.41..7.92)
+  { minX: 7.92, maxX: 11.5, minZ: -3.94, maxZ: -3.76 },
+  // Lady Boss West frosted glass (doorway OPEN on North at Z: -6.40..-7.46, solid glass South to -3.85)
+  { minX: 7.84, maxX: 8.0, minZ: -6.4, maxZ: -3.85 },
   // Shared Boss / Lady Boss wall
   { minX: 7.37, maxX: 11.5, minZ: -7.64, maxZ: -7.46 },
   // Boss West frosted glass (doorway OPEN on South at Z: -7.64..-8.70, solid glass North)

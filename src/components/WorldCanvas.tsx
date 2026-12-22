@@ -114,6 +114,8 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
       x: number;
       z: number;
       rotY: number;
+      fpVelX: number;
+      fpVelZ: number;
       path: Array<[number, number]>;
       pendingInteractStation: SopStationId | null;
       ring: ReturnType<typeof createDestinationRing> | null;
@@ -122,6 +124,8 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
       x: PLAYER_SPAWN[0],
       z: PLAYER_SPAWN[1],
       rotY: Math.PI * 0.5,
+      fpVelX: 0,
+      fpVelZ: 0,
       path: [],
       pendingInteractStation: null,
       ring: null,
@@ -188,6 +192,8 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
         const ctrl = controllerRef.current;
         const st = stateRef.current;
         if (!ctrl) return;
+        st.fpVelX = 0;
+        st.fpVelZ = 0;
         ctrl.setMode(mode, st.rotY);
         if (ceilingGroupRef.current) {
           ceilingGroupRef.current.visible = mode === 'first_person';
@@ -234,6 +240,8 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
         const st = stateRef.current;
         st.x = tx;
         st.z = tz;
+        st.fpVelX = 0;
+        st.fpVelZ = 0;
         st.path = [];
         st.pendingInteractStation = null;
         st.ring?.hide();
@@ -472,6 +480,7 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
       let isDragging = false;
       let lastPinchDist: number | null = null;
       let lastReportedPanned = false;
+      let fpLookPointerId: number | null = null;
 
       const reportPanned = () => {
         const p = camCtrl.getIsPanned();
@@ -527,7 +536,11 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
       };
 
       const onPointerDown = (e: PointerEvent) => {
-        renderer.domElement.setPointerCapture(e.pointerId);
+        try {
+          renderer.domElement.setPointerCapture(e.pointerId);
+        } catch {
+          // ignore synthetic pointer events
+        }
         activePointers.set(e.pointerId, {
           x: e.clientX,
           y: e.clientY,
@@ -535,6 +548,12 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
           startY: e.clientY,
           startTime: performance.now(),
         });
+        if (camCtrl.getMode() === 'first_person') {
+          if (fpLookPointerId === null) {
+            fpLookPointerId = e.pointerId;
+          }
+          return;
+        }
         if (activePointers.size === 1) {
           isDragging = false;
           lastPinchDist = null;
@@ -555,7 +574,7 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
         rec.y = e.clientY;
 
         if (camCtrl.getMode() === 'first_person') {
-          if (activePointers.size === 1) {
+          if (e.pointerId === fpLookPointerId) {
             camCtrl.rotateFirstPerson(rec.x - prevX, rec.y - prevY);
             isDragging = true;
           }
@@ -584,6 +603,9 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
       const onPointerUp = (e: PointerEvent) => {
         const rec = activePointers.get(e.pointerId);
         activePointers.delete(e.pointerId);
+        if (e.pointerId === fpLookPointerId) {
+          fpLookPointerId = null;
+        }
         if (activePointers.size < 2) lastPinchDist = null;
         if (!rec) return;
 
@@ -695,6 +717,7 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
       window.addEventListener('keydown', onKeyDown, { passive: false });
       window.addEventListener('keyup', onKeyUp);
       window.addEventListener('resize', onResize);
+      window.visualViewport?.addEventListener('resize', onResize);
       canvas.addEventListener('pointerdown', onPointerDown);
       canvas.addEventListener('pointermove', onPointerMove);
       canvas.addEventListener('pointerup', onPointerUp);
@@ -703,7 +726,7 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
 
       // Main animation loop
       const ISO_SPEED = 4.6;
-      const FP_SPEED = 3.8;
+      const FP_SPEED = 3.2;
       let rafId = 0;
       let lastTime = performance.now();
       let totalElapsed = 0;
@@ -716,7 +739,7 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
 
         const phase = hostPhaseRef.current;
 
-        // Gather keyboard + virtual joystick input
+        // Gather keyboard + virtual D-pad input
         let inRight = 0;
         let inUp = 0;
         if (keys.has('KeyD') || keys.has('ArrowRight')) inRight += 1;
@@ -736,18 +759,36 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
         }
 
         if (activeMode === 'first_person') {
+          let targetVx = 0;
+          let targetVz = 0;
           if (hasMoveInput) {
             const [wx, wz] = camCtrl.getFirstPersonWorldDir(moveRight, moveUp);
             const mag = Math.min(1, Math.hypot(moveRight, moveUp));
-            const step = FP_SPEED * mag * dt;
-            const [nx, nz] = moveWithSlide(st.x, st.z, wx * step, wz * step, 0.22, phase);
-            if (isPointLockedByPhase(phase, st.x + wx * step, st.z + wz * step)) {
+            targetVx = wx * FP_SPEED * mag;
+            targetVz = wz * FP_SPEED * mag;
+          }
+          const accelRate = hasMoveInput ? 10 : 12;
+          const velLerp = 1 - Math.exp(-accelRate * dt);
+          st.fpVelX = THREE.MathUtils.lerp(st.fpVelX, targetVx, velLerp);
+          st.fpVelZ = THREE.MathUtils.lerp(st.fpVelZ, targetVz, velLerp);
+          if (Math.hypot(st.fpVelX, st.fpVelZ) < 0.01 && !hasMoveInput) {
+            st.fpVelX = 0;
+            st.fpVelZ = 0;
+          }
+
+          const stepX = st.fpVelX * dt;
+          const stepZ = st.fpVelZ * dt;
+          if (Math.abs(stepX) > 1e-5 || Math.abs(stepZ) > 1e-5) {
+            const [nx, nz] = moveWithSlide(st.x, st.z, stepX, stepZ, 0.22, phase);
+            if (isPointLockedByPhase(phase, st.x + stepX, st.z + stepZ)) {
               fireLockedToast();
             }
+            if (Math.abs(nx - st.x) < Math.abs(stepX) * 0.25) st.fpVelX = 0;
+            if (Math.abs(nz - st.z) < Math.abs(stepZ) * 0.25) st.fpVelZ = 0;
             st.x = nx;
             st.z = nz;
-            speedRatio = mag;
           }
+          speedRatio = Math.min(1, Math.hypot(st.fpVelX, st.fpVelZ) / FP_SPEED);
           st.rotY = camCtrl.getFirstPersonAvatarRotY();
         } else if (hasMoveInput) {
           const [wx, wz] = IsometricCameraController.screenToWorldDir(moveRight, moveUp);
@@ -827,6 +868,7 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
         window.removeEventListener('keydown', onKeyDown);
         window.removeEventListener('keyup', onKeyUp);
         window.removeEventListener('resize', onResize);
+        window.visualViewport?.removeEventListener('resize', onResize);
         canvas.removeEventListener('pointerdown', onPointerDown);
         canvas.removeEventListener('pointermove', onPointerMove);
         canvas.removeEventListener('pointerup', onPointerUp);

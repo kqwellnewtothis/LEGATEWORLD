@@ -103,9 +103,9 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
     group.add(plane);
   };
   // Accounts & HR
-  addFloorOverlay(6.32, 11.5, -3.61, 0.0, materials.darkFloor);
+  addFloorOverlay(6.32, 11.5, -3.85, 0.0, materials.darkFloor);
   // Lady Boss Room
-  addFloorOverlay(7.92, 11.5, -7.55, -4.55, materials.darkFloor);
+  addFloorOverlay(7.92, 11.5, -7.55, -3.85, materials.darkFloor);
   // Boss Room
   addFloorOverlay(7.37, 11.5, -10.75, -7.55, materials.darkFloor);
   // Pantry & Toilet tile floor (under corridor & mezzanine stair edge)
@@ -128,7 +128,7 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
     createFloorDecal(materials, '#09-32', 'Entrance', '#3B7A28', 1.55, -3.12, 1.45, 0),
     createFloorDecal(materials, 'Product / IT', undefined, '#E67E22', 3.6, -3.55, 1.85, 0),
     createFloorDecal(materials, 'Marketing', 'Central Floor', '#FB8C00', 3.2, -4.65, 1.55, 0),
-    createFloorDecal(materials, 'Accounts & HR', 'Steps 3 & 6 • Synergix', '#0E8A72', 7.25, -4.1, 2.4, 0),
+    createFloorDecal(materials, 'Accounts & HR', 'Steps 3 & 6 • Synergix', '#0E8A72', 7.08, -4.32, 1.56, 0),
     createFloorDecal(materials, 'Lady Boss', undefined, '#E67E22', 8.65, -7.0, 1.45, 0),
     createFloorDecal(materials, 'Boss Room', undefined, '#8B5A32', 8.45, -8.1, 1.75, 0),
     createFloorDecal(materials, 'Tea Room', 'Stairs ↑ Pantry', '#5D646B', 1.95, -9.15, 1.45, 0),
@@ -149,9 +149,8 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   addSkirting(group, 1.88, -12.65, 1.88, -15.0, sk);
   addSkirting(group, 0, -12.65, 0.85, -12.65, sk);
   addSkirting(group, 1.65, -12.65, 1.88, -12.65, sk);
-  addSkirting(group, 6.32, 0, 6.32, -3.61, sk, 0, 0.08, 0.19);
-  addSkirting(group, 7.9, -3.61, 11.5, -3.61, sk);
-  addSkirting(group, 7.92, -4.55, 11.5, -4.55, sk);
+  addSkirting(group, 6.32, 0, 6.32, -3.85, sk, 0, 0.08, 0.19);
+  addSkirting(group, 7.92, -3.85, 11.5, -3.85, sk);
   addSkirting(group, 7.37, -7.55, 11.5, -7.55, sk);
   addSkirting(group, 3.72, -10.75, 11.5, -10.75, sk);
 
@@ -628,14 +627,15 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
 
   // ------------------------------------------------------------------
   // 5. ACCOUNTS & HR ROOM [SOP STEPS 3 & 6]
-  // Closed West wall Z: 0..-3.61 (orange outside / white inside); North-only doorway!
+  // Closed West wall Z: 0..-3.85 (orange outside / white inside); North-only doorway!
   // ------------------------------------------------------------------
-  addWallSegment(group, 6.28, 0, 6.28, -3.61, 1.8, 0.08, materials.orangeAccent);
-  addWallSegment(group, 6.36, 0, 6.36, -3.61, 1.8, 0.08, materials.wallWhite);
-  // Crisp doorframe trim posts flanking North-only doorway (Z = -3.61, X: 6.32..7.90)
-  addBox(group, 0.14, 1.86, 0.1, materials.slatePlinth, 6.36, 0.93, -3.61);
-  addBox(group, 0.14, 1.86, 0.1, materials.slatePlinth, 7.9, 0.93, -3.61);
-  addWallSegment(group, 7.9, -3.61, 11.5, -3.61, WALL_H, T, materials.wallWhite);
+  addWallSegment(group, 6.28, 0, 6.28, -3.85, 1.8, 0.08, materials.orangeAccent);
+  addWallSegment(group, 6.36, 0, 6.36, -3.85, 1.8, 0.08, materials.wallWhite);
+  // Crisp doorframe trim posts flanking North-only doorway (Z = -3.85, X: 6.41..7.92)
+  addBox(group, 0.14, 1.86, 0.1, materials.slatePlinth, 6.36, 0.93, -3.85);
+  addBox(group, 0.14, 1.86, 0.1, materials.slatePlinth, 7.92, 0.93, -3.85);
+  // Single shared partition wall joining Accounts & HR and Lady Boss (Z = -3.85)
+  addWallSegment(group, 7.92, -3.85, 11.5, -3.85, 2.39, T, materials.wallWhite);
 
   // 6-seater desk cluster — shifted North for comfortable South wall clearance (0.90m clear!)
   addDeskSurface(group, materials, 9.35, -2.02, 2.24, 1.18, materials.lightWood);
@@ -701,20 +701,20 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   // ------------------------------------------------------------------
   // 6. LADY BOSS & BOSS ROOMS (90° Rotated Desks, Outward-Facing Chairs, East Shelving)
   // ------------------------------------------------------------------
-  addWallSegment(group, 7.92, -4.55, 11.5, -4.55, 1.35, T, materials.wallWhite);
+  // Shared Lady Boss / Boss partition wall (Accounts/Lady Boss shared wall is at Z = -3.85 above)
   addWallSegment(group, 7.37, -7.55, 11.5, -7.55, 1.45, T, materials.wallWhite);
   // Shared white structural center pillar connecting Lady Boss (7.92) & Boss (7.37) glass fronts
   addBox(group, 0.62, 2.39, 0.18, materials.wallWhite, 7.64, 1.195, -7.55);
 
-  // Lady Boss frosted glass: solid glass + LEGATE decal on SOUTH (Z: -4.55..-6.40), doorway on NORTH (Z: -6.40..-7.40)
-  addWallSegment(group, 7.92, -4.55, 7.92, -6.4, 2.25, 0.05, materials.frostedGlass);
-  addBox(group, 0.08, 2.3, 0.08, materials.blackMetal, 7.92, 1.15, -4.55);
+  // Lady Boss frosted glass: solid glass + LEGATE decal on SOUTH (Z: -3.85..-6.40), doorway on NORTH (Z: -6.40..-7.40)
+  addWallSegment(group, 7.92, -3.85, 7.92, -6.4, 2.25, 0.05, materials.frostedGlass);
+  addBox(group, 0.08, 2.3, 0.08, materials.blackMetal, 7.92, 1.15, -3.85);
   addBox(group, 0.08, 2.3, 0.08, materials.blackMetal, 7.92, 1.15, -6.4);
   addBox(group, 0.04, 0.42, 0.04, materials.blackMetal, 7.92, 1.12, -6.48); // door pull handle
-  addWallSegment(group, 7.92, -4.55, 7.92, -7.55, 0.14, 0.1, materials.wallWhite, 2.25);
-  const lbDecal = new THREE.Mesh(new THREE.PlaneGeometry(1.72, 0.42), glassDecalMat);
+  addWallSegment(group, 7.92, -3.85, 7.92, -7.55, 0.14, 0.1, materials.wallWhite, 2.25);
+  const lbDecal = new THREE.Mesh(new THREE.PlaneGeometry(1.95, 0.46), glassDecalMat);
   lbDecal.rotation.y = -Math.PI / 2;
-  lbDecal.position.set(7.89, 1.25, -5.48);
+  lbDecal.position.set(7.89, 1.25, -5.12);
   group.add(lbDecal);
 
   // Lady Boss Desk rotated 90° N–S (0.80m W x 1.62m D), boss facing West (-X) outward
@@ -878,15 +878,18 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   addBox(group, 0.34, 0.56, 2.2, materials.whiteFurniture, 3.47, 1.92, -13.75); // upper cabinets
 
   // ------------------------------------------------------------------
-  // 8. FIRST-PERSON HIGH CEILING & OVERHEAD DETAILS (hidden in Iso/Overview)
+  // 8. FIRST-PERSON 6.2m HIGH INDUSTRIAL CEILING & SOLID SUITE WALLS
+  // (hidden in Isometric / Overview so cutaway views remain open)
   // ------------------------------------------------------------------
   const ceilingGroup = new THREE.Group();
   ceilingGroup.name = 'office-ceiling-fp';
   ceilingGroup.visible = false;
   group.add(ceilingGroup);
 
-  const CEIL_MAIN_Y = 3.25;
-  const CEIL_OPS_Y = 4.1;
+  const CEIL_Y = 6.2;
+  const LED_MAIN_Y = 3.85;
+  const LED_OPS_Y = 4.65;
+  const DUCT_Y = 4.25;
 
   const addCeilingSlab = (
     cx: number,
@@ -901,123 +904,174 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
     ceilingGroup.add(slab);
   };
 
-  // Downward-facing matte off-white ceiling slabs
-  addCeilingSlab(5.75, CEIL_MAIN_Y, -5.375, 11.5, 10.75); // Main #09-32 floor (flush X: 0..11.5)
-  addCeilingSlab(1.85, CEIL_MAIN_Y, -12.875, 3.7, 4.25); // Pantry & Toilet
-  addCeilingSlab(7.6, CEIL_OPS_Y, -12.875, 7.8, 4.25); // Stepped Operations mezzanine
+  // Continuous 6.2m high matte off-white ceiling slab spanning all of #09-32 (including Operations mezzanine)
+  addCeilingSlab(5.75, CEIL_Y, -7.5, 11.5, 15.0);
 
-  // Stepped ceiling bulkheads separating main floor (3.25m) & mezzanine (4.10m)
-  addWallSegment(ceilingGroup, 3.7, -10.75, 11.5, -10.75, CEIL_OPS_Y - 2.4, T, materials.wallWhite, 2.4);
-  addWallSegment(ceilingGroup, 3.7, -10.75, 3.7, -11.66, CEIL_OPS_Y - CEIL_MAIN_Y, T, materials.wallWhite, CEIL_MAIN_Y);
-  addWallSegment(ceilingGroup, 3.7, -11.66, 3.7, -15.0, 0.15, T, materials.wallWhite, CEIL_OPS_Y - 0.15);
-
-  // Dark charcoal fascia beam above recessed Tea Room concrete wall (X = 0.00)
-  addBox(ceilingGroup, 0.16, CEIL_MAIN_Y - 2.6, 3.3, materials.blackMetal, 0.08, 2.6 + (CEIL_MAIN_Y - 2.6) * 0.5, -8.85);
-
-  // 1st-person upper wall extensions closing sky gaps without blocking Isometric cutaways
-  // Protruding grass wall upper closure (X: 0..0.75, Z: 0..-7.2, 2.60 -> 3.25) & Pantry West/North
-  addBox(ceilingGroup, 0.75, CEIL_MAIN_Y - WALL_H, 7.2, materials.grassWall, 0.375, WALL_H + (CEIL_MAIN_Y - WALL_H) * 0.5, -3.6);
-  addWallSegment(ceilingGroup, 0, -10.5, 0, -15.0, CEIL_MAIN_Y - WALL_H, T, materials.wallWhite, WALL_H);
-  addWallSegment(ceilingGroup, 0, -15.0, 3.7, -15.0, CEIL_MAIN_Y - WALL_H, T, materials.wallWhite, WALL_H);
-
-  // Accounts & HR West wall (1.80 -> 3.25) & North wall + doorway transom
-  addWallSegment(ceilingGroup, 6.28, 0, 6.28, -3.61, CEIL_MAIN_Y - 1.8, 0.08, materials.orangeAccent, 1.8);
-  addWallSegment(ceilingGroup, 6.36, 0, 6.36, -3.61, CEIL_MAIN_Y - 1.8, 0.08, materials.wallWhite, 1.8);
-  addWallSegment(ceilingGroup, 6.32, -3.61, 7.9, -3.61, CEIL_MAIN_Y - 1.86, T, materials.wallWhite, 1.86);
-  addWallSegment(ceilingGroup, 7.9, -3.61, 11.5, -3.61, CEIL_MAIN_Y - WALL_H, T, materials.wallWhite, WALL_H);
-
-  // Lady Boss & Boss interior walls / glass transoms (up to 3.25m)
-  addWallSegment(ceilingGroup, 7.92, -4.55, 11.5, -4.55, CEIL_MAIN_Y - 1.35, T, materials.wallWhite, 1.35);
-  addWallSegment(ceilingGroup, 7.37, -7.55, 11.5, -7.55, CEIL_MAIN_Y - 1.45, T, materials.wallWhite, 1.45);
-  addWallSegment(ceilingGroup, 7.92, -4.55, 7.92, -7.55, CEIL_MAIN_Y - 2.39, 0.1, materials.wallWhite, 2.39);
-  addWallSegment(ceilingGroup, 7.37, -7.55, 7.37, -10.75, CEIL_MAIN_Y - 2.39, 0.1, materials.wallWhite, 2.39);
-
-  // Full-height South exterior wall (X: 0.75..11.5, 0.60 -> 3.25) with framed upper ribbon glazing
-  addWallSegment(ceilingGroup, 0.75, 0, 11.5, 0, 1.55, T, materials.wallWhite, CUT_H);
-  addWallSegment(ceilingGroup, 0.75, 0, 11.5, 0, 0.72, 0.04, materials.clearGlass, 2.15);
-  addWallSegment(ceilingGroup, 0.75, 0, 11.5, 0, CEIL_MAIN_Y - 2.87, T, materials.wallWhite, 2.87);
-  addBox(ceilingGroup, 10.75, 0.05, 0.09, materials.blackMetal, 6.125, 2.15, 0);
-  addBox(ceilingGroup, 10.75, 0.05, 0.09, materials.blackMetal, 6.125, 2.87, 0);
-  for (let mx = 1.9; mx <= 10.5; mx += 1.85) {
-    addBox(ceilingGroup, 0.06, 0.72, 0.08, materials.blackMetal, mx, 2.51, 0);
+  // Subtle transverse industrial ceiling beams across X
+  for (const bz of [-2.4, -5.8, -9.4, -12.8]) {
+    addBox(ceilingGroup, 11.5, 0.22, 0.16, materials.whiteFurniture, 5.75, CEIL_Y - 0.11, bz);
   }
 
-  // Full-height East exterior wall ground floor (0.60 -> 3.25) with upper window band
-  addWallSegment(ceilingGroup, 11.5, 0, 11.5, -10.75, 1.25, T, materials.wallWhite, CUT_H);
-  addWallSegment(ceilingGroup, 11.5, 0, 11.5, -10.75, 1.0, 0.04, materials.clearGlass, 1.85);
-  addWallSegment(ceilingGroup, 11.5, 0, 11.5, -10.75, CEIL_MAIN_Y - 2.85, T, materials.wallWhite, 2.85);
-  for (let mz = -1.5; mz >= -10.0; mz -= 2.15) {
-    addBox(ceilingGroup, 0.08, 1.02, 0.06, materials.blackMetal, 11.5, 2.35, mz);
-  }
+  // ---- SOLID FULL-HEIGHT EXTERIOR & SUITE WALLS UP TO y = 6.2m ----
+  // NO upper clerestory windows and NO East windows in Accounts, Lady Boss, or Boss!
+  // East exterior wall (ground floor Z: 0..-10.75) — 100% solid matte white
+  addWallSegment(ceilingGroup, 11.5, 0, 11.5, -10.75, CEIL_Y - CUT_H, T, materials.wallWhite, CUT_H);
+  // Operations East exterior wall (Z: -10.75..-15.0) — 100% solid matte white
+  addWallSegment(
+    ceilingGroup,
+    11.5,
+    -10.75,
+    11.5,
+    -15.0,
+    CEIL_Y - (MEZZANINE_HEIGHT + CUT_H),
+    T,
+    materials.wallWhite,
+    MEZZANINE_HEIGHT + CUT_H,
+  );
+  // South exterior wall (Z = 0, X: 0.75..11.5) — 100% solid matte white (zero upper windows)
+  addWallSegment(ceilingGroup, 0.75, 0, 11.5, 0, CEIL_Y - CUT_H, T, materials.wallWhite, CUT_H);
 
-  // Operations mezzanine East & North upper wall closures (up to 4.10m)
-  addWallSegment(ceilingGroup, 11.5, -10.75, 11.5, -15.0, 1.6, 0.04, materials.clearGlass, MEZZANINE_HEIGHT + CUT_H);
-  addWallSegment(ceilingGroup, 11.5, -10.75, 11.5, -15.0, CEIL_OPS_Y - 3.55, T, materials.wallWhite, 3.55);
-  for (let mz = -11.6; mz >= -14.5; mz -= 1.4) {
-    addBox(ceilingGroup, 0.08, 1.62, 0.06, materials.blackMetal, 11.5, MEZZANINE_HEIGHT + CUT_H + 0.8, mz);
-  }
-  addWallSegment(ceilingGroup, 3.7, -15.0, 11.5, -15.0, CEIL_OPS_Y - (MEZZANINE_HEIGHT + WALL_H), T, materials.wallWhite, MEZZANINE_HEIGHT + WALL_H);
+  // Accounts & HR interior walls up to 6.2m
+  addWallSegment(ceilingGroup, 6.28, 0, 6.28, -3.85, CEIL_Y - 1.8, 0.08, materials.orangeAccent, 1.8);
+  addWallSegment(ceilingGroup, 6.36, 0, 6.36, -3.85, CEIL_Y - 1.8, 0.08, materials.wallWhite, 1.8);
+  // North doorway transom (X: 6.32..7.92, Z = -3.85)
+  addWallSegment(ceilingGroup, 6.32, -3.85, 7.92, -3.85, CEIL_Y - 1.86, T, materials.wallWhite, 1.86);
+  // Shared Accounts & HR / Lady Boss partition wall (X: 7.92..11.5, Z = -3.85)
+  addWallSegment(ceilingGroup, 7.92, -3.85, 11.5, -3.85, CEIL_Y - 2.39, T, materials.wallWhite, 2.39);
 
-  // Helper: Glowing rectangular LED ceiling light panel with slim chrome bezel
-  const addLedPanel = (x: number, y: number, z: number, w: number, d: number) => {
-    addBox(ceilingGroup, w + 0.05, 0.02, d + 0.05, materials.chrome, x, y, z);
-    addBox(ceilingGroup, w, 0.02, d, materials.ledPanelGlow, x, y - 0.015, z);
+  // Lady Boss & Boss interior walls & glass transoms up to 6.2m (solid matte white, no upper windows)
+  addWallSegment(ceilingGroup, 7.37, -7.55, 11.5, -7.55, CEIL_Y - 1.45, T, materials.wallWhite, 1.45);
+  addBox(ceilingGroup, 0.62, CEIL_Y - 2.39, 0.18, materials.wallWhite, 7.64, 2.39 + (CEIL_Y - 2.39) * 0.5, -7.55);
+  addWallSegment(ceilingGroup, 7.92, -3.85, 7.92, -7.55, CEIL_Y - 2.39, 0.1, materials.wallWhite, 2.39);
+  addWallSegment(ceilingGroup, 7.37, -7.55, 7.37, -10.75, CEIL_Y - 2.39, 0.1, materials.wallWhite, 2.39);
+
+  // Operations mezzanine South/West/North closures up to 6.2m (keeps real-life North panoramic window)
+  addWallSegment(ceilingGroup, 3.7, -10.75, 11.5, -10.75, CEIL_Y - 2.4, T, materials.wallWhite, 2.4);
+  addWallSegment(
+    ceilingGroup,
+    3.7,
+    -11.66,
+    3.7,
+    -15.0,
+    CEIL_Y - (MEZZANINE_HEIGHT + WALL_H),
+    T,
+    materials.wallWhite,
+    MEZZANINE_HEIGHT + WALL_H,
+  );
+  addWallSegment(
+    ceilingGroup,
+    3.7,
+    -10.75,
+    3.7,
+    -11.66,
+    CEIL_Y - (MEZZANINE_HEIGHT + 2.15),
+    T,
+    materials.wallWhite,
+    MEZZANINE_HEIGHT + 2.15,
+  );
+  addWallSegment(
+    ceilingGroup,
+    3.7,
+    -15.0,
+    11.5,
+    -15.0,
+    CEIL_Y - (MEZZANINE_HEIGHT + WALL_H),
+    T,
+    materials.wallWhite,
+    MEZZANINE_HEIGHT + WALL_H,
+  );
+
+  // West grass wall, Tea Room concrete fascia, Pantry & Toilet closures up to 6.2m
+  addBox(ceilingGroup, 0.75, 0.55, 7.2, materials.grassWall, 0.375, WALL_H + 0.275, -3.6);
+  addBox(ceilingGroup, 0.75, CEIL_Y - 3.15, 7.2, materials.wallWhite, 0.375, 3.15 + (CEIL_Y - 3.15) * 0.5, -3.6);
+  addBox(ceilingGroup, 0.16, 0.55, 3.3, materials.blackMetal, 0.08, WALL_H + 0.275, -8.85);
+  addBox(ceilingGroup, 0.16, CEIL_Y - 3.15, 3.3, materials.wallWhite, 0.08, 3.15 + (CEIL_Y - 3.15) * 0.5, -8.85);
+  addWallSegment(ceilingGroup, 0, -10.5, 0, -15.0, CEIL_Y - WALL_H, T, materials.wallWhite, WALL_H);
+  addWallSegment(ceilingGroup, 0, -15.0, 3.7, -15.0, CEIL_Y - WALL_H, T, materials.wallWhite, WALL_H);
+  // Toilet East & South walls extended to 6.2m (door X: 0.85..1.65 stays open below 1.98m)
+  addWallSegment(ceilingGroup, 1.88, -12.65, 1.88, -15.0, CEIL_Y - 1.85, T, materials.wallWhite, 1.85);
+  addWallSegment(ceilingGroup, 0, -12.65, 0.85, -12.65, CEIL_Y - 1.85, T, materials.wallWhite, 1.85);
+  addWallSegment(ceilingGroup, 1.65, -12.65, 1.88, -12.65, CEIL_Y - 1.85, T, materials.wallWhite, 1.85);
+  addWallSegment(ceilingGroup, 0.85, -12.65, 1.65, -12.65, CEIL_Y - 1.98, T, materials.wallWhite, 1.98);
+
+  // ---- HANGING LED LIGHT PANELS (suspended from 6.2m ceiling on slim chrome rods) ----
+  const addHangingLedPanel = (x: number, hangY: number, z: number, w: number, d: number) => {
+    addBox(ceilingGroup, w + 0.05, 0.03, d + 0.05, materials.chrome, x, hangY, z);
+    addBox(ceilingGroup, w, 0.02, d, materials.ledPanelGlow, x, hangY - 0.02, z);
+    const rodLen = CEIL_Y - hangY;
+    const rodMidY = hangY + rodLen * 0.5;
+    if (w >= d) {
+      addBox(ceilingGroup, 0.016, rodLen, 0.016, materials.chrome, x - w * 0.36, rodMidY, z);
+      addBox(ceilingGroup, 0.016, rodLen, 0.016, materials.chrome, x + w * 0.36, rodMidY, z);
+    } else {
+      addBox(ceilingGroup, 0.016, rodLen, 0.016, materials.chrome, x, rodMidY, z - d * 0.36);
+      addBox(ceilingGroup, 0.016, rodLen, 0.016, materials.chrome, x, rodMidY, z + d * 0.36);
+    }
   };
 
   // Main office LED light rows (matching office photo)
   for (const lz of [-1.65, -5.35, -8.45]) {
-    addLedPanel(1.35, CEIL_MAIN_Y - 0.01, lz, 0.3, 1.25);
-    addLedPanel(3.45, CEIL_MAIN_Y - 0.01, lz, 0.3, 1.25);
-    addLedPanel(5.65, CEIL_MAIN_Y - 0.01, lz, 0.3, 1.25);
+    addHangingLedPanel(1.35, LED_MAIN_Y, lz, 0.3, 1.25);
+    addHangingLedPanel(3.45, LED_MAIN_Y, lz, 0.3, 1.25);
+    addHangingLedPanel(5.65, LED_MAIN_Y, lz, 0.3, 1.25);
   }
-  addLedPanel(1.35, CEIL_MAIN_Y - 0.01, -12.6, 0.3, 1.25); // Pantry/Toilet corridor
-  for (const lz of [-1.85, -6.05, -9.15]) {
-    addLedPanel(9.3, CEIL_MAIN_Y - 0.01, lz, 1.25, 0.3);
+  addHangingLedPanel(1.35, LED_MAIN_Y, -12.6, 0.3, 1.25); // Pantry/Toilet corridor
+  for (const lz of [-1.85, -5.7, -9.15]) {
+    addHangingLedPanel(9.35, LED_MAIN_Y, lz, 1.25, 0.3);
   }
-  // Mezzanine LED light rows (2 x 3)
+  // Operations mezzanine LED light rows (2 x 3)
   for (const lx of [5.55, 7.95, 10.2]) {
-    addLedPanel(lx, CEIL_OPS_Y - 0.01, -11.95, 1.25, 0.3);
-    addLedPanel(lx, CEIL_OPS_Y - 0.01, -13.95, 1.25, 0.3);
+    addHangingLedPanel(lx, LED_OPS_Y, -11.95, 1.25, 0.3);
+    addHangingLedPanel(lx, LED_OPS_Y, -13.95, 1.25, 0.3);
   }
 
-  // Helper: Recessed 4-way ceiling AC cassette unit (0.90m x 0.90m)
-  const addAcCassette = (x: number, y: number, z: number) => {
-    addBox(ceilingGroup, 0.9, 0.025, 0.9, materials.whiteFurniture, x, y, z);
-    // 4 perimeter dark supply air louvers
-    addBox(ceilingGroup, 0.62, 0.012, 0.06, materials.skirtingDark, x, y - 0.018, z - 0.34);
-    addBox(ceilingGroup, 0.62, 0.012, 0.06, materials.skirtingDark, x, y - 0.018, z + 0.34);
-    addBox(ceilingGroup, 0.06, 0.012, 0.62, materials.skirtingDark, x - 0.34, y - 0.018, z);
-    addBox(ceilingGroup, 0.06, 0.012, 0.62, materials.skirtingDark, x + 0.34, y - 0.018, z);
-    // Central return grille slats
+  // ---- HANGING 4-WAY AC CASSETTES (suspended with 4 chrome corner drop rods) ----
+  const addHangingAcCassette = (x: number, hangY: number, z: number) => {
+    addBox(ceilingGroup, 0.9, 0.2, 0.9, materials.whiteFurniture, x, hangY + 0.1, z);
+    // 4 perimeter dark supply air louvers on underside
+    addBox(ceilingGroup, 0.62, 0.012, 0.06, materials.skirtingDark, x, hangY - 0.008, z - 0.34);
+    addBox(ceilingGroup, 0.62, 0.012, 0.06, materials.skirtingDark, x, hangY - 0.008, z + 0.34);
+    addBox(ceilingGroup, 0.06, 0.012, 0.62, materials.skirtingDark, x - 0.34, hangY - 0.008, z);
+    addBox(ceilingGroup, 0.06, 0.012, 0.62, materials.skirtingDark, x + 0.34, hangY - 0.008, z);
     for (let s = -2; s <= 2; s++) {
-      addBox(ceilingGroup, 0.44, 0.012, 0.028, materials.slateSide, x, y - 0.018, z + s * 0.075);
+      addBox(ceilingGroup, 0.44, 0.012, 0.028, materials.slateSide, x, hangY - 0.008, z + s * 0.075);
+    }
+    const rodLen = CEIL_Y - (hangY + 0.2);
+    const rodMidY = hangY + 0.2 + rodLen * 0.5;
+    for (const dx of [-0.39, 0.39]) {
+      for (const dz of [-0.39, 0.39]) {
+        addBox(ceilingGroup, 0.018, rodLen, 0.018, materials.chrome, x + dx, rodMidY, z + dz);
+      }
     }
   };
-  addAcCassette(6.55, CEIL_MAIN_Y - 0.01, -5.85);
-  addAcCassette(4.65, CEIL_MAIN_Y - 0.01, -2.05);
-  addAcCassette(7.95, CEIL_OPS_Y - 0.01, -12.95);
+  addHangingAcCassette(6.55, 4.25, -5.85);
+  addHangingAcCassette(4.65, 4.25, -2.05);
+  addHangingAcCassette(7.95, 4.95, -12.95);
 
-  // Signature exposed white cylindrical AC ducting overhead (clears X = 0.75 protruding grass wall)
+  // ---- SUSPENDED WHITE CYLINDRICAL AC DUCTING (hung cleanly from y = 6.2m) ----
+  const ductRodLen = CEIL_Y - DUCT_Y;
+  const ductRodMidY = DUCT_Y + ductRodLen * 0.5;
+
+  // Main cross duct over Product/IT & doorway bay (clears X = 0.75 protruding grass wall)
   const mainDuct = new THREE.Mesh(
     new THREE.CylinderGeometry(0.18, 0.18, 5.1, 14),
     materials.ductWhite,
   );
   mainDuct.rotation.z = Math.PI / 2;
-  mainDuct.position.set(3.45, 2.92, -3.2);
+  mainDuct.position.set(3.45, DUCT_Y, -3.2);
   ceilingGroup.add(mainDuct);
-  // Chrome clamp rings, vertical hanger rods to ceiling, and underside diffuser grilles
   for (const hx of [1.4, 2.7, 4.0, 5.3]) {
     const clamp = new THREE.Mesh(
       new THREE.CylinderGeometry(0.195, 0.195, 0.04, 14),
       materials.chrome,
     );
     clamp.rotation.z = Math.PI / 2;
-    clamp.position.set(hx, 2.92, -3.2);
+    clamp.position.set(hx, DUCT_Y, -3.2);
     ceilingGroup.add(clamp);
-    addBox(ceilingGroup, 0.024, 0.33, 0.024, materials.chrome, hx, 3.085, -3.2);
+    addBox(ceilingGroup, 0.024, ductRodLen, 0.024, materials.chrome, hx, ductRodMidY, -3.2);
   }
-  addBox(ceilingGroup, 0.48, 0.024, 0.14, materials.skirtingDark, 2.05, 2.74, -3.2);
-  addBox(ceilingGroup, 0.48, 0.024, 0.14, materials.skirtingDark, 4.65, 2.74, -3.2);
+  addBox(ceilingGroup, 0.48, 0.024, 0.14, materials.skirtingDark, 2.05, DUCT_Y - 0.18, -3.2);
+  addBox(ceilingGroup, 0.48, 0.024, 0.14, materials.skirtingDark, 4.65, DUCT_Y - 0.18, -3.2);
 
   // South branch cylindrical duct running over Product/IT bay
   const branchDuct = new THREE.Mesh(
@@ -1025,7 +1079,7 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
     materials.ductWhite,
   );
   branchDuct.rotation.x = Math.PI / 2;
-  branchDuct.position.set(3.6, 2.92, -2.02);
+  branchDuct.position.set(3.6, DUCT_Y, -2.02);
   ceilingGroup.add(branchDuct);
   for (const hz of [-1.2, -2.5]) {
     const bClamp = new THREE.Mesh(
@@ -1033,17 +1087,41 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
       materials.chrome,
     );
     bClamp.rotation.x = Math.PI / 2;
-    bClamp.position.set(3.6, 2.92, hz);
+    bClamp.position.set(3.6, DUCT_Y, hz);
     ceilingGroup.add(bClamp);
-    addBox(ceilingGroup, 0.024, 0.33, 0.024, materials.chrome, 3.6, 3.085, hz);
+    addBox(ceilingGroup, 0.024, ductRodLen, 0.024, materials.chrome, 3.6, ductRodMidY, hz);
   }
   const branchCap = new THREE.Mesh(
     new THREE.CylinderGeometry(0.152, 0.152, 0.04, 12),
     materials.chrome,
   );
   branchCap.rotation.x = Math.PI / 2;
-  branchCap.position.set(3.6, 2.92, -0.84);
+  branchCap.position.set(3.6, DUCT_Y, -0.84);
   ceilingGroup.add(branchCap);
+
+  // Central open-floor overhead duct running North-South (Marketing/Drafter bay)
+  const centralDuctY = DUCT_Y + 0.3;
+  const centralRodLen = CEIL_Y - centralDuctY;
+  const centralRodMidY = centralDuctY + centralRodLen * 0.5;
+  const centralDuct = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.16, 0.16, 5.4, 12),
+    materials.ductWhite,
+  );
+  centralDuct.rotation.x = Math.PI / 2;
+  centralDuct.position.set(4.55, centralDuctY, -6.8);
+  ceilingGroup.add(centralDuct);
+  for (const hz of [-4.6, -6.8, -9.0]) {
+    const cClamp = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.175, 0.175, 0.04, 12),
+      materials.chrome,
+    );
+    cClamp.rotation.x = Math.PI / 2;
+    cClamp.position.set(4.55, centralDuctY, hz);
+    ceilingGroup.add(cClamp);
+    addBox(ceilingGroup, 0.024, centralRodLen, 0.024, materials.chrome, 4.55, centralRodMidY, hz);
+  }
+  addBox(ceilingGroup, 0.14, 0.024, 0.48, materials.skirtingDark, 4.55, centralDuctY - 0.16, -5.7);
+  addBox(ceilingGroup, 0.14, 0.024, 0.48, materials.skirtingDark, 4.55, centralDuctY - 0.16, -7.9);
 
   return { group, animate, beacons, ceilingGroup };
 }

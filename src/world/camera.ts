@@ -4,6 +4,7 @@ import type { CameraMode, HostCameraPreset } from './types';
 const ISO_DIR = new THREE.Vector3(1, 1.06, 1).normalize();
 const ISO_DIST = 48;
 const FP_EYE_HEIGHT = 1.48;
+const FP_PITCH_LIMIT = 0.55;
 
 // Screen-aligned ground basis vectors for South-East isometric view
 const RIGHT_VEC = new THREE.Vector3(1, 0, -1).normalize();
@@ -24,9 +25,11 @@ export class IsometricCameraController {
   private aspect = 16 / 9;
   private playerFocus = new THREE.Vector3();
 
-  // First-person look angles (Three.js YXZ Euler: yaw = 0 faces -Z North)
-  private fpYaw = Math.PI * 1.5; // default facing East (+X)
-  private fpPitch = -0.06;
+  // First-person damped look angles (Three.js YXZ Euler: yaw = 0 faces -Z North)
+  private targetYaw = Math.PI * 1.5; // default facing East (+X)
+  private currentYaw = Math.PI * 1.5;
+  private targetPitch = -0.05;
+  private currentPitch = -0.05;
   private currentEyeY = FP_EYE_HEIGHT;
 
   constructor(width: number, height: number, isHostMode: boolean) {
@@ -40,7 +43,7 @@ export class IsometricCameraController {
     this.orthoCamera = new THREE.OrthographicCamera(-halfW, halfW, halfH, -halfH, 0.5, 160);
     this.orthoCamera.up.set(0, 1, 0);
 
-    this.fpCamera = new THREE.PerspectiveCamera(65, this.aspect, 0.08, 140);
+    this.fpCamera = new THREE.PerspectiveCamera(58, this.aspect, 0.08, 140);
     this.fpCamera.rotation.order = 'YXZ';
   }
 
@@ -96,9 +99,11 @@ export class IsometricCameraController {
       this.desiredFrustum = this.aspect < 0.85 ? 19 : 16;
     } else {
       if (currentAvatarRotY !== undefined) {
-        this.fpYaw = currentAvatarRotY + Math.PI;
+        this.targetYaw = currentAvatarRotY + Math.PI;
+        this.currentYaw = this.targetYaw;
       }
-      this.fpPitch = -0.06;
+      this.targetPitch = -0.05;
+      this.currentPitch = -0.05;
     }
   }
 
@@ -144,21 +149,25 @@ export class IsometricCameraController {
   }
 
   public rotateFirstPerson(dxPx: number, dyPx: number): void {
-    const sens = 0.0048;
-    this.fpYaw += dxPx * sens;
-    this.fpPitch = THREE.MathUtils.clamp(this.fpPitch + dyPx * sens, -Math.PI * 0.42, Math.PI * 0.42);
+    const sens = 0.0026;
+    this.targetYaw += dxPx * sens;
+    this.targetPitch = THREE.MathUtils.clamp(
+      this.targetPitch + dyPx * sens,
+      -FP_PITCH_LIMIT,
+      FP_PITCH_LIMIT,
+    );
   }
 
   public getFirstPersonAvatarRotY(): number {
-    return this.fpYaw + Math.PI;
+    return this.currentYaw + Math.PI;
   }
 
-  /** Projects first-person joystick/WASD input into normalized world XZ direction */
+  /** Projects first-person D-pad/WASD input into normalized world XZ direction */
   public getFirstPersonWorldDir(strafeRight: number, forward: number): [number, number] {
-    const fx = -Math.sin(this.fpYaw);
-    const fz = -Math.cos(this.fpYaw);
-    const rx = Math.cos(this.fpYaw);
-    const rz = -Math.sin(this.fpYaw);
+    const fx = -Math.sin(this.currentYaw);
+    const fz = -Math.cos(this.currentYaw);
+    const rx = Math.cos(this.currentYaw);
+    const rz = -Math.sin(this.currentYaw);
     const wx = rx * strafeRight + fx * forward;
     const wz = rz * strafeRight + fz * forward;
     const len = Math.hypot(wx, wz);
@@ -192,6 +201,9 @@ export class IsometricCameraController {
     const lerpAmt = 1 - Math.exp(-10 * dt);
 
     if (this.mode === 'first_person') {
+      const lookLerp = 1 - Math.exp(-14 * dt);
+      this.currentYaw = THREE.MathUtils.lerp(this.currentYaw, this.targetYaw, lookLerp);
+      this.currentPitch = THREE.MathUtils.lerp(this.currentPitch, this.targetPitch, lookLerp);
       this.currentEyeY = THREE.MathUtils.lerp(this.currentEyeY, playerY + FP_EYE_HEIGHT, lerpAmt);
       this.applyFirstPersonCamera(playerX, playerZ);
       return;
@@ -215,7 +227,7 @@ export class IsometricCameraController {
 
   private applyFirstPersonCamera(x: number, z: number): void {
     this.fpCamera.position.set(x, this.currentEyeY, z);
-    this.fpCamera.rotation.set(this.fpPitch, this.fpYaw, 0);
+    this.fpCamera.rotation.set(this.currentPitch, this.currentYaw, 0);
   }
 
   private applyOrthoCamera(): void {
