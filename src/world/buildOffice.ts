@@ -1,18 +1,21 @@
 import * as THREE from 'three';
 import {
   createFloorDecal,
-  createNpcAvatar,
   createStationBeacon,
   type StationBeaconHandle,
 } from './buildAvatar';
 import {
   addBox,
+  addCoffeeMug,
   addContactShadow,
   addDeskSurface,
   addDioramaPlinth,
+  addExecutiveDeskLamp,
+  addGlassDoorHandle,
   addMonitor,
   addOfficeChair,
   addOrangeCart,
+  addPaperTray,
   addPlasticStool,
   addPottedPlant,
   addSkirting,
@@ -28,18 +31,21 @@ import {
   createGentleReminderTexture,
   createLegateGlassDecalTexture,
   createLegateOrangeDecalTexture,
+  createLightPoolTexture,
   createLyrecoBoxTexture,
   createPetraArtworkTexture,
   createShipPaintingTexture,
+  createSunbeamTexture,
   createVacantSignTexture,
 } from './textures';
-import type { AnimatedHook, SopStationId } from './types';
+import type { AnimatedHook, ChairDef, SopStationId } from './types';
 import { MEZZANINE_HEIGHT, STAIR_BOUNDS, STAIR_LANDING_BOUNDS } from './walkable';
 
 export interface BuiltWorldPart {
   group: THREE.Group;
   animate: AnimatedHook[];
   beacons: Partial<Record<SopStationId, StationBeaconHandle>>;
+  chairs: ChairDef[];
   ceilingGroup?: THREE.Group;
   triggerGong?: () => void;
   toggleToiletDoor?: () => boolean;
@@ -50,6 +56,7 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   group.name = 'legate-office-09-32';
   const animate: AnimatedHook[] = [];
   const beacons: Partial<Record<SopStationId, StationBeaconHandle>> = {};
+  const chairs: ChairDef[] = [];
 
   // Shared custom textured materials (textures disposed via materials.registry)
   const exitMat = new THREE.MeshBasicMaterial({ map: createExitSignTexture(materials.registry) });
@@ -100,6 +107,55 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
     transparent: true,
   });
 
+  // Baked additive interior light pools & window sunbeam materials (zero shadow-map cost)
+  const coolLedPoolMat = new THREE.MeshBasicMaterial({
+    map: createLightPoolTexture(materials.registry, 236, 246, 255, 0.2),
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const warmPoolMat = new THREE.MeshBasicMaterial({
+    map: createLightPoolTexture(materials.registry, 255, 241, 204, 0.36),
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const sunbeamMat = new THREE.MeshBasicMaterial({
+    map: createSunbeamTexture(materials.registry),
+    transparent: true,
+    opacity: 0.36,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const addLightPool = (
+    parent: THREE.Object3D,
+    x: number,
+    z: number,
+    w: number,
+    d: number,
+    mat: THREE.Material,
+    y = 0.011,
+  ) => {
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat);
+    p.rotation.x = -Math.PI / 2;
+    p.position.set(x, y, z);
+    parent.add(p);
+  };
+  const addWindowSunbeam = (
+    parent: THREE.Object3D,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+  ) => {
+    const beam = new THREE.Mesh(new THREE.PlaneGeometry(w, h), sunbeamMat);
+    beam.position.set(x, y, z);
+    beam.rotation.x = 0.46;
+    parent.add(beam);
+  };
+
   // ------------------------------------------------------------------
   // BASE DIORAMA PLINTH & FLOOR ZONES (y = 0.00, overlays y = 0.004)
   // ------------------------------------------------------------------
@@ -125,6 +181,14 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   addFloorOverlay(7.37, 11.5, -10.75, -7.55, materials.darkFloor);
   // Pantry & Toilet tile floor (under corridor & mezzanine stair edge)
   addFloorOverlay(0.0, 3.7, -15.0, -10.5, materials.pantryTileFloor);
+
+  // Soft cool-white baked floor light pools beneath main office ceiling LED strips
+  addLightPool(group, 3.55, -1.65, 3.2, 3.0, coolLedPoolMat);
+  addLightPool(group, 3.3, -6.7, 2.8, 3.6, coolLedPoolMat);
+  addLightPool(group, 5.65, -7.75, 2.8, 3.6, coolLedPoolMat);
+  addLightPool(group, 9.35, -2.02, 3.0, 2.6, coolLedPoolMat);
+  addLightPool(group, 9.5, -5.85, 2.6, 2.6, coolLedPoolMat);
+  addLightPool(group, 9.35, -9.15, 2.8, 2.6, coolLedPoolMat);
 
   // Subtle wall-base ambient occlusion strips along interior perimeter walls
   addContactShadow(group, materials, 0.85, -3.6, 0.14, 7.0, 0.006);
@@ -333,11 +397,14 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   for (const mz of [-0.85, -1.65, -2.45]) {
     // West row (chair faces East +X, monitor + keyboard face West -X)
     addMonitor(group, materials, 3.24, 0.74, mz, -Math.PI / 2);
-    addOfficeChair(group, materials, 2.66, mz, Math.PI / 2, materials.blackMetal);
+    addOfficeChair(group, materials, 2.66, mz, Math.PI / 2, materials.blackMetal, false, chairs, 0, 'Product / IT Seat');
     // East row (chair faces West -X, backs face orange wall & photocopier)
     addMonitor(group, materials, 3.96, 0.74, mz, Math.PI / 2);
-    addOfficeChair(group, materials, 4.54, mz, -Math.PI / 2, materials.blackMetal);
+    addOfficeChair(group, materials, 4.54, mz, -Math.PI / 2, materials.blackMetal, false, chairs, 0, 'Product / IT Seat');
   }
+  addCoffeeMug(group, materials, 3.18, 0.74, -1.18, materials.orangeAccent);
+  addCoffeeMug(group, materials, 4.04, 0.74, -2.08);
+  addPaperTray(group, materials, 3.96, 0.74, -0.58, Math.PI / 2);
   addBox(group, 0.26, 0.24, 0.34, materials.cardboard, 3.6, 0.86, -1.25);
 
   // White photocopier, black shelf & Lyreco stack parked DIRECTLY against Accounts & HR orange wall
@@ -365,8 +432,9 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   addBox(group, 0.72, 0.42, 0.04, materials.limeStool, 3.22, 0.95, -7.93);
   for (const dz of [-5.86, -6.7, -7.54]) {
     addMonitor(group, materials, 3.07, 0.74, dz, Math.PI * 0.5);
-    addOfficeChair(group, materials, 3.8, dz, -Math.PI * 0.5, materials.blackMetal);
+    addOfficeChair(group, materials, 3.8, dz, -Math.PI * 0.5, materials.blackMetal, false, chairs, 0, 'Marketing Seat');
   }
+  addCoffeeMug(group, materials, 3.38, 0.74, -6.26, materials.limeStool);
 
   // Tall black matte shelving cabinet (0.60m W x 2.15m H x 1.10m D) immediately South of staircase foot
   // Flush along staircase X line (2.94..3.54, Z: -7.95..-9.05), open shelves facing West (-X) corridor!
@@ -415,10 +483,13 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   addBox(group, 0.04, 0.34, 2.78, materials.giantYellow, 5.66, 0.91, -7.75);
   for (const dz of [-6.78, -7.75, -8.72]) {
     addMonitor(group, materials, 5.34, 0.74, dz, -Math.PI / 2);
-    addOfficeChair(group, materials, 4.82, dz, Math.PI / 2, materials.blackMetal);
+    addOfficeChair(group, materials, 4.82, dz, Math.PI / 2, materials.blackMetal, false, chairs, 0, 'Drafter Seat');
     addMonitor(group, materials, 5.98, 0.74, dz, Math.PI / 2);
-    addOfficeChair(group, materials, 6.5, dz, -Math.PI / 2, materials.blackMetal);
+    addOfficeChair(group, materials, 6.5, dz, -Math.PI / 2, materials.blackMetal, false, chairs, 0, 'Drafter Seat');
   }
+  addCoffeeMug(group, materials, 5.26, 0.74, -7.32);
+  addCoffeeMug(group, materials, 6.06, 0.74, -8.28, materials.orangeAccent);
+  addPaperTray(group, materials, 5.96, 0.74, -9.02, Math.PI / 2);
   addBox(group, 0.3, 0.28, 0.32, materials.cardboard, 5.86, 0.89, -6.54);
   addBox(group, 0.26, 0.24, 0.26, materials.cardboard, 5.44, 0.86, -6.54);
 
@@ -550,6 +621,14 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   opsFloor.position.set(7.6, 0, -12.875);
   opsMezz.add(opsFloor);
 
+  // Cool LED pools + warm daylight spilling through the Operations North panoramic window
+  addLightPool(opsMezz, 6.2, -13.0, 3.4, 3.0, coolLedPoolMat);
+  addLightPool(opsMezz, 9.6, -13.0, 3.4, 3.0, coolLedPoolMat);
+  addLightPool(opsMezz, 5.6, -14.1, 3.4, 1.8, warmPoolMat, 0.013);
+  addLightPool(opsMezz, 9.4, -14.1, 3.4, 1.8, warmPoolMat, 0.013);
+  addWindowSunbeam(opsMezz, 5.6, 1.3, -14.55, 2.5, 2.6);
+  addWindowSunbeam(opsMezz, 9.4, 1.3, -14.55, 2.5, 2.6);
+
   // Flat architectural floor decal inside mezzanine
   opsMezz.add(
     createFloorDecal(materials, 'Operations', 'Step 2 • Print SO', '#FB8C00', 7.65, -11.35, 2.55, 0, 0.014),
@@ -629,6 +708,14 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
     dummy.position.set(ox, 0.21, -13.9);
     dummy.updateMatrix();
     instStems.setMatrixAt(i, dummy.matrix);
+    chairs.push({
+      id: `chair-${chairs.length}`,
+      x: ox,
+      y: MEZZANINE_HEIGHT,
+      z: -13.9,
+      rotY: 0,
+      label: 'Operations Seat',
+    });
 
     dummy.position.set(ox, 0.43, -12.1);
     dummy.rotation.set(0, Math.PI, 0);
@@ -640,16 +727,23 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
     dummy.position.set(ox, 0.21, -12.1);
     dummy.updateMatrix();
     instStems.setMatrixAt(i + 5, dummy.matrix);
+    chairs.push({
+      id: `chair-${chairs.length}`,
+      x: ox,
+      y: MEZZANINE_HEIGHT,
+      z: -12.1,
+      rotY: Math.PI,
+      label: 'Operations Seat',
+    });
   }
   instSeats.instanceMatrix.needsUpdate = true;
   instBacks.instanceMatrix.needsUpdate = true;
   instStems.instanceMatrix.needsUpdate = true;
   opsMezz.add(instSeats, instBacks, instStems);
-
-  // Strictly 1 key NPC for Operations station
-  const opsNpc = createNpcAvatar(materials, 'orange', { seated: true });
-  opsNpc.position.set(7.1, 0, -13.9);
-  opsMezz.add(opsNpc);
+  addCoffeeMug(opsMezz, materials, 6.55, 0.74, -13.4, materials.orangeAccent);
+  addCoffeeMug(opsMezz, materials, 8.55, 0.74, -12.6);
+  addPaperTray(opsMezz, materials, 5.52, 0.74, -12.66);
+  addPaperTray(opsMezz, materials, 10.22, 0.74, -13.3);
 
   // Highlighted SO Printer / Dispatch Desk (SOP Step 2)
   addContactShadow(opsMezz, materials, 5.42, -11.1, 0.64, 0.5);
@@ -681,9 +775,10 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   // Single shared partition wall joining Accounts & HR and Lady Boss (Z = -3.85)
   addWallSegment(group, 7.92, -3.85, 11.5, -3.85, 2.39, T, materials.wallWhite);
 
-  // 6-seater desk cluster — shifted North for comfortable South wall clearance (0.90m clear!)
+  // 5-seater desk cluster: 3 chairs on North doorway row (Z = -2.86), 2 chairs on South / orange-wall row (Z = -1.18)
   addDeskSurface(group, materials, 9.35, -2.02, 2.24, 1.18, materials.lightWood);
   addBox(group, 2.16, 0.22, 0.04, materials.darkDesk, 9.35, 0.85, -2.02);
+  // North row closer to Accounts & HR doorway: 3 seats + 3 monitors facing South (0)
   for (let i = 0; i < 3; i++) {
     const ax = 8.6 + i * 0.75;
     addMonitor(
@@ -695,14 +790,17 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
       Math.PI,
       i === 0 ? materials.synergixGlow : materials.screenGlow,
     );
-    addMonitor(group, materials, ax, 0.74, -1.74, 0);
-    addOfficeChair(group, materials, ax, -1.18, Math.PI, materials.blackMetal);
-    addOfficeChair(group, materials, ax, -2.86, 0, materials.blackMetal);
+    addOfficeChair(group, materials, ax, -2.86, 0, materials.blackMetal, false, chairs, 0, 'Accounts & HR Seat');
   }
-  const accNpc = createNpcAvatar(materials, 'red', { seated: true });
-  accNpc.position.set(9.35, 0, -1.18);
-  accNpc.rotation.y = Math.PI;
-  group.add(accNpc);
+  // South row closer to orange accent wall: 2 seats + 2 monitors facing North (Math.PI)
+  for (const ax of [8.92, 9.78]) {
+    addMonitor(group, materials, ax, 0.74, -1.74, 0);
+    addOfficeChair(group, materials, ax, -1.18, Math.PI, materials.blackMetal, false, chairs, 0, 'Accounts & HR Seat');
+  }
+  addCoffeeMug(group, materials, 8.56, 0.74, -1.68, materials.orangeAccent);
+  addCoffeeMug(group, materials, 10.18, 0.74, -2.28);
+  addPaperTray(group, materials, 10.2, 0.74, -1.78, Math.PI / 2);
+  addPaperTray(group, materials, 8.52, 0.74, -1.55);
 
   // 4 tall black-and-wood glass cabinets lined flush along WEST interior wall (facing East +X)
   addContactShadow(group, materials, 6.62, -1.32, 0.44, 2.3);
@@ -756,7 +854,7 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   addWallSegment(group, 7.92, -3.85, 7.92, -6.4, 2.25, 0.05, materials.frostedGlass);
   addBox(group, 0.08, 2.3, 0.08, materials.blackMetal, 7.92, 1.15, -3.85);
   addBox(group, 0.08, 2.3, 0.08, materials.blackMetal, 7.92, 1.15, -6.4);
-  addBox(group, 0.04, 0.42, 0.04, materials.blackMetal, 7.92, 1.12, -6.48); // door pull handle
+  addGlassDoorHandle(group, materials, 7.92, 1.12, -6.48); // brushed-chrome double-sided door pull handle
   addWallSegment(group, 7.92, -3.85, 7.92, -7.55, 0.14, 0.1, materials.wallWhite, 2.25);
   const lbDecal = new THREE.Mesh(new THREE.PlaneGeometry(1.95, 0.46), glassDecalMat);
   lbDecal.rotation.y = -Math.PI / 2;
@@ -770,9 +868,11 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   addBox(group, 0.44, 0.015, 0.78, materials.blackMetal, 9.52, 0.745, -6.08);
   addBox(group, 0.3, 0.04, 0.22, materials.cnyRed, 9.5, 0.77, -6.4);
   addMonitor(group, materials, 9.48, 0.74, -5.65, Math.PI / 2);
-  addOfficeChair(group, materials, 10.22, -6.08, -Math.PI / 2, materials.orangeAccent, true);
-  addOfficeChair(group, materials, 8.78, -5.66, Math.PI / 2, materials.orangeAccent, true);
-  addOfficeChair(group, materials, 8.78, -6.5, Math.PI / 2, materials.orangeAccent, true);
+  addCoffeeMug(group, materials, 9.62, 0.74, -6.12, materials.orangeAccent);
+  addExecutiveDeskLamp(group, materials, 9.58, 0.74, -6.62, -0.45);
+  addOfficeChair(group, materials, 10.22, -6.08, -Math.PI / 2, materials.orangeAccent, true, chairs, 0, 'Lady Boss Seat');
+  addOfficeChair(group, materials, 8.78, -5.66, Math.PI / 2, materials.orangeAccent, true, chairs, 0, 'Visitor Seat');
+  addOfficeChair(group, materials, 8.78, -6.5, Math.PI / 2, materials.orangeAccent, true, chairs, 0, 'Visitor Seat');
   // Low East-wall shelving behind Lady Boss executive chair (keeps SE isometric view open)
   addContactShadow(group, materials, 11.2, -6.1, 0.42, 2.3);
   addBox(group, 0.36, 0.92, 2.3, materials.blackMetal, 11.2, 0.46, -6.1);
@@ -785,7 +885,7 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   addWallSegment(group, 7.37, -8.7, 7.37, -10.75, 2.25, 0.05, materials.frostedGlass);
   addBox(group, 0.08, 2.3, 0.08, materials.blackMetal, 7.37, 1.15, -8.7);
   addBox(group, 0.08, 2.3, 0.08, materials.blackMetal, 7.37, 1.15, -10.75);
-  addBox(group, 0.04, 0.42, 0.04, materials.blackMetal, 7.37, 1.12, -8.62); // door pull handle
+  addGlassDoorHandle(group, materials, 7.37, 1.12, -8.62); // brushed-chrome double-sided door pull handle
   addWallSegment(group, 7.37, -7.55, 7.37, -10.75, 0.14, 0.1, materials.wallWhite, 2.25);
   const bDecal = new THREE.Mesh(new THREE.PlaneGeometry(1.85, 0.46), glassDecalMat);
   bDecal.rotation.y = -Math.PI / 2;
@@ -798,9 +898,11 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   addBox(group, 0.08, 0.05, 1.77, materials.mediumWood, 8.97, 0.72, -9.15);
   addBox(group, 0.24, 0.06, 0.32, materials.whiteFurniture, 9.38, 0.77, -9.55);
   addMonitor(group, materials, 9.34, 0.74, -8.72, Math.PI / 2);
-  addOfficeChair(group, materials, 10.12, -9.15, -Math.PI / 2, materials.cognacLeather, true);
-  addOfficeChair(group, materials, 8.6, -8.7, Math.PI / 2, materials.brownLeather, true);
-  addOfficeChair(group, materials, 8.6, -9.6, Math.PI / 2, materials.brownLeather, true);
+  addCoffeeMug(group, materials, 9.46, 0.74, -9.16);
+  addExecutiveDeskLamp(group, materials, 9.46, 0.74, -9.72, -0.35);
+  addOfficeChair(group, materials, 10.12, -9.15, -Math.PI / 2, materials.cognacLeather, true, chairs, 0, 'Boss Seat');
+  addOfficeChair(group, materials, 8.6, -8.7, Math.PI / 2, materials.brownLeather, true, chairs, 0, 'Visitor Seat');
+  addOfficeChair(group, materials, 8.6, -9.6, Math.PI / 2, materials.brownLeather, true, chairs, 0, 'Visitor Seat');
   // Low East-wall shelving behind Boss executive chair (keeps SE isometric view open)
   addContactShadow(group, materials, 11.2, -9.15, 0.42, 2.5);
   addBox(group, 0.38, 0.96, 2.5, materials.blackMetal, 11.2, 0.48, -9.15);
@@ -831,6 +933,14 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   addBox(group, 0.56, 0.62, 0.14, materials.blackMetal, 0.4, 0.48, -7.61); // backrest on South edge facing North
   addBox(group, 0.1, 0.48, 0.48, materials.blackMetal, 0.14, 0.36, -7.85); // West arm
   addBox(group, 0.1, 0.48, 0.48, materials.blackMetal, 0.66, 0.36, -7.85); // East arm
+  chairs.push({
+    id: 'chair-tearoom',
+    x: 0.4,
+    y: 0,
+    z: -7.85,
+    rotY: Math.PI,
+    label: 'Tea Room Armchair',
+  });
 
   // Blue water jug tucked neatly beside the armchair inside the alcove
   const jug = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.42, 12), materials.blueJug);
@@ -946,7 +1056,11 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   addBox(group, 0.62, 0.05, 2.28, materials.whiteFurniture, 3.35, 0.88, -13.75);
   addBox(group, 0.36, 0.26, 0.46, materials.blackMetal, 3.35, 1.03, -13.28); // microwave
   addBox(group, 0.28, 0.3, 0.28, materials.blackMetal, 3.35, 1.05, -14.22); // air fryer
+  addCoffeeMug(group, materials, 3.26, 0.905, -13.78, materials.orangeAccent);
   addBox(group, 0.34, 0.56, 2.2, materials.whiteFurniture, 3.47, 1.92, -13.75); // upper cabinets
+  // Warm daylight spilling through the Pantry North window
+  addLightPool(group, 2.78, -14.1, 1.65, 1.75, warmPoolMat, 0.013);
+  addWindowSunbeam(group, 2.78, 1.25, -14.55, 1.4, 2.5);
 
   // ------------------------------------------------------------------
   // 8. FIRST-PERSON 6.2m HIGH INDUSTRIAL CEILING & SOLID SUITE WALLS
@@ -1194,5 +1308,5 @@ export function buildOffice(materials: MaterialPalette): BuiltWorldPart {
   addBox(ceilingGroup, 0.14, 0.024, 0.48, materials.skirtingDark, 4.55, centralDuctY - 0.16, -5.7);
   addBox(ceilingGroup, 0.14, 0.024, 0.48, materials.skirtingDark, 4.55, centralDuctY - 0.16, -7.9);
 
-  return { group, animate, beacons, ceilingGroup, triggerGong, toggleToiletDoor };
+  return { group, animate, beacons, chairs, ceilingGroup, triggerGong, toggleToiletDoor };
 }

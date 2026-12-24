@@ -1377,4 +1377,60 @@ export function createPopupBadgeTexture(
   return { texture, aspect: w / h };
 }
 
+/** Soft 128×128 radial gradient for baked interior LED & window light pools */
+export function createLightPoolTexture(
+  registry: TextureRegistry,
+  r: number,
+  g: number,
+  b: number,
+  centerAlpha = 0.34,
+): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(128, 128);
+  ctx.clearRect(0, 0, 128, 128);
+  const grad = ctx.createRadialGradient(64, 64, 6, 64, 64, 62);
+  grad.addColorStop(0.0, `rgba(${r}, ${g}, ${b}, ${centerAlpha})`);
+  grad.addColorStop(0.48, `rgba(${r}, ${g}, ${b}, ${centerAlpha * 0.48})`);
+  grad.addColorStop(1.0, `rgba(${r}, ${g}, ${b}, 0)`);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
+  return finishTexture(registry, canvas);
+}
 
+/** Soft vertical trapezoid sunbeam gradient for window daylight shafts */
+export function createSunbeamTexture(registry: TextureRegistry): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(128, 128);
+  ctx.clearRect(0, 0, 128, 128);
+  const grad = ctx.createLinearGradient(0, 0, 0, 128);
+  grad.addColorStop(0.0, 'rgba(255, 246, 214, 0.32)');
+  grad.addColorStop(0.45, 'rgba(255, 244, 206, 0.16)');
+  grad.addColorStop(1.0, 'rgba(255, 244, 206, 0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(20, 0);
+  ctx.lineTo(108, 0);
+  ctx.lineTo(126, 128);
+  ctx.lineTo(2, 128);
+  ctx.closePath();
+  ctx.fill();
+  return finishTexture(registry, canvas);
+}
+
+/** Crisp white glowing forward chevron texture (tinted via material.color) for objective trail */
+export function createTrailChevronTexture(registry: TextureRegistry): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(128, 128);
+  ctx.clearRect(0, 0, 128, 128);
+  ctx.save();
+  ctx.shadowColor = 'rgba(255, 255, 255, 0.85)';
+  ctx.shadowBlur = 14;
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.lineWidth = 18;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(24, 86);
+  ctx.lineTo(64, 42);
+  ctx.lineTo(104, 86);
+  ctx.stroke();
+  ctx.restore();
+  return finishTexture(registry, canvas);
+}

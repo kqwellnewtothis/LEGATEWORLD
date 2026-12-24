@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import {
   createFloorDecal,
-  createNpcAvatar,
   createStationBeacon,
   type StationBeaconHandle,
 } from './buildAvatar';
@@ -155,15 +154,11 @@ export function buildIslands(materials: MaterialPalette): BuiltWorldPart {
     addBox(group, 0.34, 0.08, 0.22, materials.salmon, -11.55 + s * 0.48, 1.12, 2.75, 0.12 * s);
   }
 
-  // Glowing POS Cashier Lane — strictly 1 key NPC (Cashier)
+  // Glowing POS Cashier Lane
   addBox(group, 1.05, 0.86, 2.2, materials.darkDesk, -5.85, 0.43, 6.2);
   addBox(group, 0.65, 0.06, 1.6, materials.blackMetal, -5.85, 0.88, 6.1);
   addBox(group, 0.42, 0.32, 0.38, materials.giantYellow, -5.85, 1.04, 7.0);
   addBox(group, 0.36, 0.2, 0.04, materials.synergixGlow, -5.85, 1.24, 6.95);
-  const cashier = createNpcAvatar(materials, 'orange', { apron: true });
-  cashier.position.set(-5.05, 0, 6.25);
-  cashier.rotation.y = -Math.PI * 0.5;
-  group.add(cashier);
 
   for (const [tx, tz] of [
     [-6.2, 3.05],
@@ -234,9 +229,6 @@ export function buildIslands(materials: MaterialPalette): BuiltWorldPart {
 
   addBox(group, 1.85, 0.96, 0.68, materials.whiteFurniture, -14.25, 0.48, -3.55);
   addBox(group, 1.9, 0.08, 0.74, materials.orangeAccent, -14.25, 0.98, -3.55);
-  const salesNpc = createNpcAvatar(materials, 'orange', { holdingTablet: true });
-  salesNpc.position.set(-14.25, 0, -4.25);
-  group.add(salesNpc);
 
   const salesBeacon = createStationBeacon(
     materials,
@@ -292,9 +284,6 @@ export function buildIslands(materials: MaterialPalette): BuiltWorldPart {
   addBox(group, 1.9, 0.08, 0.08, materials.chrome, -10.8, 0.93, -11.65);
   addBox(group, 1.9, 0.08, 0.08, materials.chrome, -10.8, 0.93, -11.82);
   addBox(group, 0.44, 0.38, 0.42, materials.orangeAccent, -9.65, 1.06, -11.95);
-  const techNpc = createNpcAvatar(materials, 'red');
-  techNpc.position.set(-10.6, 0, -12.8);
-  group.add(techNpc);
 
   addBox(group, 1.25, 0.12, 1.1, materials.cardboard, -12.75, 0.06, -10.35);
   for (let f = 0; f < 4; f++) {
@@ -403,5 +392,5 @@ export function buildIslands(materials: MaterialPalette): BuiltWorldPart {
   });
   beacons.reno_jobsite = jobBeacon;
 
-  return { group, animate, beacons };
+  return { group, animate, beacons, chairs: [] };
 }

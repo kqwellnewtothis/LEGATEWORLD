@@ -16,6 +16,7 @@ import {
 import type {
   AvatarConfig,
   CameraMode,
+  ChairDef,
   EasterEggId,
   EmoteSymbol,
   HostPhase,
@@ -44,6 +45,9 @@ interface HudOverlayProps {
   hostPhase: HostPhase;
   nearbyStation: SopStationId | null;
   nearbyEasterEgg: EasterEggId | null;
+  nearbyChair: ChairDef | null;
+  isSeated: boolean;
+  hasMoved: boolean;
   onlineCount: number;
   isMultiplayerLive: boolean;
   sfxMuted: boolean;
@@ -57,6 +61,8 @@ interface HudOverlayProps {
   onVirtualMove: (right: number, forward: number) => void;
   onInteractStation: (stationId: SopStationId) => void;
   onInteractEasterEgg: (eggId: EasterEggId) => void;
+  onSitChair: () => void;
+  onStandUp: () => void;
   onWalkToTarget: () => void;
   onToggleMute: () => void;
   onOpenReceipt: () => void;
@@ -93,6 +99,9 @@ export function HudOverlay({
   hostPhase,
   nearbyStation,
   nearbyEasterEgg,
+  nearbyChair,
+  isSeated,
+  hasMoved,
   onlineCount,
   isMultiplayerLive,
   sfxMuted,
@@ -106,6 +115,8 @@ export function HudOverlay({
   onVirtualMove,
   onInteractStation,
   onInteractEasterEgg,
+  onSitChair,
+  onStandUp,
   onWalkToTarget,
   onToggleMute,
   onOpenReceipt,
@@ -201,30 +212,21 @@ export function HudOverlay({
       return;
     }
 
-    let up = ny < -0.33;
-    let down = ny > 0.33;
-    let left = nx < -0.33;
-    let right = nx > 0.33;
-
-    // Narrow ring inside center cell: pick dominant cardinal axis so thumb slides smoothly
-    if (!up && !down && !left && !right) {
-      if (Math.abs(nx) >= Math.abs(ny)) {
-        right = nx > 0;
-        left = nx < 0;
-      } else {
-        down = ny > 0;
-        up = ny < 0;
-      }
-    }
-
-    setDpadDirs({ up, down, left, right, center: false });
-    const rawR = (right ? 1 : 0) - (left ? 1 : 0);
-    const rawF = (up ? 1 : 0) - (down ? 1 : 0);
-    const len = Math.hypot(rawR, rawF);
-    if (len > 0) {
-      onVirtualMove(rawR / len, rawF / len);
+    // Strict cardinal 4-way output so pressing Left/Right turns cleanly in place without spiraling
+    let up = false;
+    let down = false;
+    let left = false;
+    let right = false;
+    if (Math.abs(nx) >= Math.abs(ny)) {
+      right = nx > 0;
+      left = nx < 0;
+      setDpadDirs({ up, down, left, right, center: false });
+      onVirtualMove(right ? 1 : -1, 0);
     } else {
-      onVirtualMove(0, 0);
+      down = ny > 0;
+      up = ny < 0;
+      setDpadDirs({ up, down, left, right, center: false });
+      onVirtualMove(0, up ? 1 : -1);
     }
   };
 
@@ -537,9 +539,19 @@ export function HudOverlay({
         </div>
       )}
 
-      {/* Bottom Area: Floating Interact CTA, Easter Egg CTA, Hint & Emote Bar */}
+      {/* Bottom Area: Floating Interact CTA, Easter Egg CTA, Chair Sit/Stand CTA, Hint & Emote Bar */}
       <div className="hud-bottom-dock">
-        {nearbyStation ? (
+        {isSeated ? (
+          <button
+            id="btn-stand-up"
+            type="button"
+            className="interact-cta stand-cta"
+            onClick={onStandUp}
+          >
+            <span>Stand Up</span>
+            <kbd className="interact-key">E</kbd>
+          </button>
+        ) : nearbyStation ? (
           <button
             id="btn-interact-station"
             type="button"
@@ -550,15 +562,25 @@ export function HudOverlay({
             <span>{getStationActionLabel(nearbyStation, sopProgress)}</span>
             <kbd className="interact-key">E</kbd>
           </button>
+        ) : eggMeta ? (
+          <button
+            id="btn-interact-easter-egg"
+            type="button"
+            className="interact-cta easter-cta"
+            onClick={() => onInteractEasterEgg(eggMeta.id)}
+          >
+            <span>{eggMeta.actionLabel}</span>
+            <kbd className="interact-key">E</kbd>
+          </button>
         ) : (
-          eggMeta && (
+          nearbyChair && (
             <button
-              id="btn-interact-easter-egg"
+              id="btn-sit-chair"
               type="button"
-              className="interact-cta easter-cta"
-              onClick={() => onInteractEasterEgg(eggMeta.id)}
+              className="interact-cta sit-cta"
+              onClick={onSitChair}
             >
-              <span>{eggMeta.actionLabel}</span>
+              <span>🪑 Sit</span>
               <kbd className="interact-key">E</kbd>
             </button>
           )
@@ -567,12 +589,12 @@ export function HudOverlay({
         <div className="hud-bottom-row">
           <div className="hud-bottom-spacer" />
 
-          {!hintDismissed && (
+          {!hintDismissed && !hasMoved && (
             <div id="controls-hint" className="controls-hint">
               {isFirstPerson ? (
                 <span>
                   <strong>Swipe (still)</strong> to look &nbsp;•&nbsp;{' '}
-                  <strong>D-Pad / WASD</strong> to steer &amp; walk
+                  <strong>▲▼</strong> walk &nbsp;•&nbsp; <strong>◄►</strong> turn
                 </span>
               ) : (
                 <span>

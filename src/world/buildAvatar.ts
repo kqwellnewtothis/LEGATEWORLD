@@ -57,6 +57,7 @@ export interface PlayerAvatarHandle {
   group: THREE.Group;
   updateWalkAnimation: (speedRatio: number, elapsed: number) => void;
   setRotationY: (rotY: number) => void;
+  setSeated: (seated: boolean) => void;
   applyConfig: (config: AvatarConfig) => void;
   setVisible: (visible: boolean) => void;
   spawnEmote: (emoji: EmoteSymbol) => void;
@@ -136,6 +137,8 @@ export function createAvatar(
   rightLeg: THREE.Object3D;
   bodyGroup: THREE.Group;
   headTopY: number;
+  nametagBadge?: THREE.Sprite;
+  nametagBaseY?: number;
   ownedDisposables: Array<{ dispose: () => void }>;
 } {
   const group = new THREE.Group();
@@ -337,6 +340,8 @@ export function createAvatar(
   const headTopY = headY + headRadius;
 
   // Compact sleek dark nametag pill
+  let nametagBadge: THREE.Sprite | undefined;
+  let nametagBaseY: number | undefined;
   if (options?.nametagText) {
     const { texture, aspect } = createNametagTexture(
       options.nametagText,
@@ -351,9 +356,11 @@ export function createAvatar(
     const badge = new THREE.Sprite(spriteMat);
     const h = 0.35;
     badge.scale.set(h * aspect, h, 1);
-    badge.position.y = headTopY + 0.34;
+    nametagBaseY = headTopY + 0.34;
+    badge.position.y = nametagBaseY;
     badge.renderOrder = 25;
     group.add(badge);
+    nametagBadge = badge;
   } else if (options?.withYouTag) {
     const { texture, aspect } = createLabelSpriteTexture(
       materials.registry,
@@ -370,12 +377,25 @@ export function createAvatar(
     const badge = new THREE.Sprite(spriteMat);
     const h = 0.36;
     badge.scale.set(h * aspect * 0.72, h, 1);
-    badge.position.y = headTopY + 0.34;
+    nametagBaseY = headTopY + 0.34;
+    badge.position.y = nametagBaseY;
     badge.renderOrder = 25;
     group.add(badge);
+    nametagBadge = badge;
   }
 
-  return { group, leftArm, rightArm, leftLeg, rightLeg, bodyGroup, headTopY, ownedDisposables };
+  return {
+    group,
+    leftArm,
+    rightArm,
+    leftLeg,
+    rightLeg,
+    bodyGroup,
+    headTopY,
+    nametagBadge,
+    nametagBaseY,
+    ownedDisposables,
+  };
 }
 
 export function createPlayerAvatar(
@@ -385,6 +405,7 @@ export function createPlayerAvatar(
   const rootGroup = new THREE.Group();
   let phase = 0;
   let currentRotY = 0;
+  let seated = false;
   let currentBuild: ReturnType<typeof createAvatar> | null = null;
   const activeEmotes: ActiveEmote[] = [];
 
@@ -431,7 +452,7 @@ export function createPlayerAvatar(
       opacity: 1,
     });
     const sprite = new THREE.Sprite(mat);
-    const baseY = (currentBuild?.headTopY ?? 1.54) + 0.62;
+    const baseY = (currentBuild?.headTopY ?? 1.54) + 0.62 + (seated ? -0.14 : 0);
     const driftX = (Math.random() - 0.5) * 0.24;
     sprite.position.set(driftX * 0.25, baseY, 0);
     sprite.scale.set(0.01, 0.01, 1);
@@ -496,6 +517,9 @@ export function createPlayerAvatar(
         currentBuild.bodyGroup.rotation.y = rotY;
       }
     },
+    setSeated: (nextSeated: boolean) => {
+      seated = nextSeated;
+    },
     applyConfig: (config: AvatarConfig) => {
       rebuild(config);
     },
@@ -516,7 +540,22 @@ export function createPlayerAvatar(
     },
     updateWalkAnimation: (speedRatio: number, elapsed: number) => {
       if (!currentBuild) return;
-      const { leftLeg, rightLeg, leftArm, rightArm, bodyGroup } = currentBuild;
+      const { leftLeg, rightLeg, leftArm, rightArm, bodyGroup, nametagBadge, nametagBaseY } =
+        currentBuild;
+      if (seated) {
+        leftLeg.rotation.x = THREE.MathUtils.lerp(leftLeg.rotation.x, -Math.PI / 2.15, 0.28);
+        rightLeg.rotation.x = THREE.MathUtils.lerp(rightLeg.rotation.x, -Math.PI / 2.15, 0.28);
+        leftArm.rotation.x = THREE.MathUtils.lerp(leftArm.rotation.x, -0.74, 0.28);
+        rightArm.rotation.x = THREE.MathUtils.lerp(rightArm.rotation.x, -0.74, 0.28);
+        bodyGroup.position.y = -0.14 + Math.sin(elapsed * 2.0) * 0.008;
+        if (nametagBadge && nametagBaseY !== undefined) {
+          nametagBadge.position.y = nametagBaseY - 0.14;
+        }
+        return;
+      }
+      if (nametagBadge && nametagBaseY !== undefined) {
+        nametagBadge.position.y = nametagBaseY;
+      }
       const moving = THREE.MathUtils.clamp(speedRatio, 0, 1);
       if (moving > 0.02) {
         phase += 0.22 * moving;
@@ -597,20 +636,6 @@ export function createRemoteAvatar(
       handle.dispose();
     },
   };
-}
-
-export function createNpcAvatar(
-  materials: MaterialPalette,
-  shirt: 'red' | 'orange' | 'white',
-  options?: { seated?: boolean; holdingTablet?: boolean; apron?: boolean; hairColor?: number },
-): THREE.Group {
-  const shirtMat =
-    shirt === 'red'
-      ? materials.poloRed
-      : shirt === 'orange'
-        ? materials.poloOrange
-        : materials.shirtWhite;
-  return createAvatar(materials, shirtMat, options).group;
 }
 
 export function createDestinationRing(): DestinationRingHandle {

@@ -4,7 +4,9 @@ import type { CameraMode, HostCameraPreset } from './types';
 const ISO_DIR = new THREE.Vector3(1, 1.06, 1).normalize();
 const ISO_DIST = 48;
 const FP_EYE_HEIGHT = 1.48;
-const FP_PITCH_LIMIT = 0.55;
+const FP_SEATED_EYE_HEIGHT = 1.18;
+const FP_PITCH_LIMIT = 0.32;
+const FP_TURN_SPEED = 1.05;
 
 // Screen-aligned ground basis vectors for South-East isometric view
 const RIGHT_VEC = new THREE.Vector3(1, 0, -1).normalize();
@@ -28,8 +30,8 @@ export class IsometricCameraController {
   // First-person damped look angles (Three.js YXZ Euler: yaw = 0 faces -Z North)
   private targetYaw = Math.PI * 1.5; // default facing East (+X)
   private currentYaw = Math.PI * 1.5;
-  private targetPitch = -0.05;
-  private currentPitch = -0.05;
+  private targetPitch = 0;
+  private currentPitch = 0;
   private currentEyeY = FP_EYE_HEIGHT;
 
   constructor(width: number, height: number, isHostMode: boolean) {
@@ -43,7 +45,7 @@ export class IsometricCameraController {
     this.orthoCamera = new THREE.OrthographicCamera(-halfW, halfW, halfH, -halfH, 0.5, 160);
     this.orthoCamera.up.set(0, 1, 0);
 
-    this.fpCamera = new THREE.PerspectiveCamera(58, this.aspect, 0.08, 140);
+    this.fpCamera = new THREE.PerspectiveCamera(66, this.aspect, 0.08, 140);
     this.fpCamera.rotation.order = 'YXZ';
   }
 
@@ -102,8 +104,8 @@ export class IsometricCameraController {
         this.targetYaw = currentAvatarRotY + Math.PI;
         this.currentYaw = this.targetYaw;
       }
-      this.targetPitch = -0.05;
-      this.currentPitch = -0.05;
+      this.targetPitch = 0;
+      this.currentPitch = 0;
     }
   }
 
@@ -149,10 +151,11 @@ export class IsometricCameraController {
   }
 
   public rotateFirstPerson(dxPx: number, dyPx: number): void {
-    const sens = 0.0026;
-    this.targetYaw += dxPx * sens;
+    const yawSens = 0.0026;
+    const pitchSens = 0.0011;
+    this.targetYaw += dxPx * yawSens;
     this.targetPitch = THREE.MathUtils.clamp(
-      this.targetPitch + dyPx * sens,
+      this.targetPitch + dyPx * pitchSens,
       -FP_PITCH_LIMIT,
       FP_PITCH_LIMIT,
     );
@@ -166,16 +169,25 @@ export class IsometricCameraController {
     return this.currentYaw;
   }
 
-  /** Smoothly steers camera yaw when walking left/right and eases vertical pitch toward horizon */
-  public steerFirstPerson(turnRight: number, dt: number): void {
+  /** Turns smoothly in place at a calm, steady speed without forward drift or strafe */
+  public turnFirstPersonInPlace(turnRight: number, dt: number): void {
     if (Math.abs(turnRight) > 0.05) {
-      this.targetYaw -= turnRight * 1.7 * dt;
+      this.targetYaw -= turnRight * FP_TURN_SPEED * dt;
     }
-    this.targetPitch = THREE.MathUtils.lerp(
-      this.targetPitch,
-      -0.04,
-      1 - Math.exp(-3.5 * dt),
-    );
+    this.targetPitch = 0;
+  }
+
+  /** Locks vertical pitch to level horizon (0 rad) while walking */
+  public lockPitchToHorizon(): void {
+    this.targetPitch = 0;
+  }
+
+  /** Smoothly faces target yaw via shortest angular path (e.g. sitting at a desk) */
+  public setFirstPersonYaw(targetYaw: number): void {
+    let diff = ((targetYaw - this.currentYaw + Math.PI) % (Math.PI * 2)) - Math.PI;
+    if (diff < -Math.PI) diff += Math.PI * 2;
+    this.targetYaw = this.currentYaw + diff;
+    this.targetPitch = 0;
   }
 
   /** Projects first-person D-pad/WASD input into normalized world XZ direction */
@@ -212,15 +224,16 @@ export class IsometricCameraController {
     return [wx / len, wz / len];
   }
 
-  public update(playerX: number, playerZ: number, dt: number, playerY = 0): void {
+  public update(playerX: number, playerZ: number, dt: number, playerY = 0, isSeated = false): void {
     this.playerFocus.set(playerX, playerY, playerZ);
     const lerpAmt = 1 - Math.exp(-10 * dt);
 
     if (this.mode === 'first_person') {
-      const lookLerp = 1 - Math.exp(-14 * dt);
+      const lookLerp = 1 - Math.exp(-18 * dt);
       this.currentYaw = THREE.MathUtils.lerp(this.currentYaw, this.targetYaw, lookLerp);
       this.currentPitch = THREE.MathUtils.lerp(this.currentPitch, this.targetPitch, lookLerp);
-      this.currentEyeY = THREE.MathUtils.lerp(this.currentEyeY, playerY + FP_EYE_HEIGHT, lerpAmt);
+      const desiredEyeY = playerY + (isSeated ? FP_SEATED_EYE_HEIGHT : FP_EYE_HEIGHT);
+      this.currentEyeY = THREE.MathUtils.lerp(this.currentEyeY, desiredEyeY, lerpAmt);
       this.applyFirstPersonCamera(playerX, playerZ);
       return;
     }

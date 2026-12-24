@@ -28,6 +28,7 @@ import { DEFAULT_AVATAR_CONFIG } from './world/buildAvatar';
 import type {
   AvatarConfig,
   CameraMode,
+  ChairDef,
   EasterEggId,
   EmoteSymbol,
   HostCameraPreset,
@@ -106,6 +107,9 @@ export function App() {
   const [sopProgress, setSopProgress] = useState<SopProgressState>(() => loadSopProgress());
   const [nearbyStation, setNearbyStation] = useState<SopStationId | null>(null);
   const [nearbyEasterEgg, setNearbyEasterEgg] = useState<EasterEggId | null>(null);
+  const [nearbyChair, setNearbyChair] = useState<ChairDef | null>(null);
+  const [isSeated, setIsSeated] = useState(false);
+  const [hasMoved, setHasMoved] = useState(false);
   const [activeStationModal, setActiveStationModal] = useState<SopStationId | null>(null);
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [sfxMuted, setSfxMuted] = useState<boolean>(() => isSfxMuted());
@@ -379,6 +383,9 @@ export function App() {
         onPannedChange={setIsPanned}
         onNearbyStationChange={setNearbyStation}
         onNearbyEasterEggChange={setNearbyEasterEgg}
+        onNearbyChairChange={setNearbyChair}
+        onSeatedChange={setIsSeated}
+        onPlayerStartedMoving={() => setHasMoved(true)}
         onInteractStation={handleInteractStation}
         onInteractEasterEgg={handleInteractEasterEgg}
         onZoneLockedToast={handleZoneLockedToast}
@@ -396,6 +403,9 @@ export function App() {
         hostPhase={mp.hostPhase}
         nearbyStation={nearbyStation}
         nearbyEasterEgg={nearbyEasterEgg}
+        nearbyChair={nearbyChair}
+        isSeated={isSeated}
+        hasMoved={hasMoved}
         onlineCount={mp.onlineCount}
         isMultiplayerLive={mp.isMultiplayerLive}
         sfxMuted={sfxMuted}
@@ -409,6 +419,8 @@ export function App() {
         onVirtualMove={handleVirtualMove}
         onInteractStation={handleInteractStation}
         onInteractEasterEgg={handleInteractEasterEgg}
+        onSitChair={() => canvasRef.current?.sitOnNearbyChair()}
+        onStandUp={() => canvasRef.current?.standUpFromChair()}
         onWalkToTarget={handleWalkToTarget}
         onToggleMute={handleToggleMute}
         onOpenReceipt={() => setReceiptOpen(true)}

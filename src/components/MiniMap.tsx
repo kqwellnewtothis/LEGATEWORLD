@@ -108,7 +108,7 @@ export function MiniMap({
       ctx.font = '700 7px "Plus Jakarta Sans", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = 'rgba(255,255,255,0.9)';
-      ctx.fillText('GIANT', mapX(-8.5), mapY(5.9));
+      ctx.fillText('GIANT', mapX(-8.5), mapY(4.2));
       ctx.fillText('SALES', mapX(-14.25), mapY(-3.2));
       ctx.fillText('WHSE', mapX(-10.5), mapY(-11.2));
       ctx.fillText('HDB', mapX(-22.0), mapY(-4.4));

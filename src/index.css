@@ -2332,4 +2332,29 @@ body,
     padding: 5px 5px;
     font-size: 12px;
   }
+
+  .zone-badge {
+    padding: 6px 9px;
+    border-radius: 12px;
+  }
+
+  .zone-title {
+    font-size: 13.5px;
+  }
+
+  .zone-subtitle {
+    font-size: 10px;
+  }
 }
+
+/* Interactive Chair Sit / Stand Up CTAs */
+.sit-cta {
+  background: linear-gradient(135deg, #0e8a72, #0f766e);
+  box-shadow: 0 10px 26px rgba(14, 138, 114, 0.34);
+}
+
+.stand-cta {
+  background: linear-gradient(135deg, #334155, #0f172a);
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.36);
+}
+

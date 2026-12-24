@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { MaterialPalette } from './materials';
+import type { ChairDef } from './types';
 
 export function addBox(
   parent: THREE.Object3D,
@@ -119,6 +120,9 @@ export function addOfficeChair(
   rotY: number,
   seatMat: THREE.Material,
   executive = false,
+  chairList?: ChairDef[],
+  floorY = 0,
+  label = 'Office Chair',
 ): void {
   const g = new THREE.Group();
   g.position.set(x, 0, z);
@@ -142,6 +146,17 @@ export function addOfficeChair(
     addBox(g, 0.06, 0.22, 0.36, seatMat, 0.26, baseH + 0.16, 0);
   }
   parent.add(g);
+
+  if (chairList) {
+    chairList.push({
+      id: `chair-${chairList.length}`,
+      x,
+      y: floorY,
+      z,
+      rotY,
+      label,
+    });
+  }
 }
 
 /** Adds a desktop monitor facing +Z (rotate group as needed), with optional keyboard/mouse */
@@ -328,3 +343,117 @@ export function addWallFrame(
   g.add(art);
   parent.add(g);
 }
+
+/** Adds a tiny low-poly ceramic coffee mug with coffee surface & handle */
+export function addCoffeeMug(
+  parent: THREE.Object3D,
+  materials: MaterialPalette,
+  x: number,
+  y: number,
+  z: number,
+  mugMat?: THREE.Material,
+): void {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  const body = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.042, 0.036, 0.095, 8),
+    mugMat ?? materials.whiteFurniture,
+  );
+  body.position.y = 0.0475;
+  const coffee = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.036, 0.036, 0.008, 8),
+    materials.darkDesk,
+  );
+  coffee.position.y = 0.092;
+  const handle = new THREE.Mesh(
+    new THREE.BoxGeometry(0.028, 0.056, 0.014),
+    mugMat ?? materials.whiteFurniture,
+  );
+  handle.position.set(0.045, 0.05, 0);
+  g.add(body, coffee, handle);
+  parent.add(g);
+}
+
+/** Adds a slim desk organizer tray holding a neat stacked A4 paper ream */
+export function addPaperTray(
+  parent: THREE.Object3D,
+  materials: MaterialPalette,
+  x: number,
+  y: number,
+  z: number,
+  rotY = 0,
+): void {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  g.rotation.y = rotY;
+  addBox(g, 0.26, 0.032, 0.34, materials.blackMetal, 0, 0.016, 0);
+  addBox(g, 0.22, 0.045, 0.3, materials.wallWhite, 0, 0.042, 0);
+  addBox(g, 0.2, 0.018, 0.28, materials.whiteLocker, 0.008, 0.072, -0.006, 0.05);
+  parent.add(g);
+}
+
+/** Adds a sleek executive desk lamp with warm glowing bulb underside */
+export function addExecutiveDeskLamp(
+  parent: THREE.Object3D,
+  materials: MaterialPalette,
+  x: number,
+  y: number,
+  z: number,
+  rotY = 0,
+): void {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  g.rotation.y = rotY;
+  const base = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.08, 0.09, 0.022, 10),
+    materials.blackMetal,
+  );
+  base.position.y = 0.011;
+  const stem = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.012, 0.014, 0.38, 6),
+    materials.gold,
+  );
+  stem.position.set(0, 0.19, -0.03);
+  stem.rotation.x = 0.22;
+  const shade = new THREE.Mesh(
+    new THREE.ConeGeometry(0.11, 0.11, 10),
+    materials.blackMetal,
+  );
+  shade.position.set(0, 0.34, 0.05);
+  shade.rotation.x = 0.32;
+  const bulb = new THREE.Mesh(
+    new THREE.CircleGeometry(0.075, 10),
+    materials.ledPanelGlow,
+  );
+  bulb.rotation.x = Math.PI / 2 + 0.32;
+  bulb.position.set(0, 0.292, 0.065);
+  g.add(base, stem, shade, bulb);
+  parent.add(g);
+}
+
+/** Adds a realistic double-sided brushed-chrome tubular pull handle on glass doorways */
+export function addGlassDoorHandle(
+  parent: THREE.Object3D,
+  materials: MaterialPalette,
+  x: number,
+  y: number,
+  z: number,
+): void {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  const barGeo = new THREE.CylinderGeometry(0.015, 0.015, 0.48, 8);
+  const barW = new THREE.Mesh(barGeo, materials.chrome);
+  barW.position.x = -0.068;
+  const barE = new THREE.Mesh(barGeo, materials.chrome);
+  barE.position.x = 0.068;
+  const standoffGeo = new THREE.CylinderGeometry(0.011, 0.011, 0.136, 6);
+  const topStandoff = new THREE.Mesh(standoffGeo, materials.chrome);
+  topStandoff.rotation.z = Math.PI / 2;
+  topStandoff.position.y = 0.16;
+  const botStandoff = new THREE.Mesh(standoffGeo, materials.chrome);
+  botStandoff.rotation.z = Math.PI / 2;
+  botStandoff.position.y = -0.16;
+  g.add(barW, barE, topStandoff, botStandoff);
+  parent.add(g);
+}
+

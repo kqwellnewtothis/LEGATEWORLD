@@ -22,10 +22,11 @@ import { buildIslands } from '../world/buildIslands';
 import { buildOffice } from '../world/buildOffice';
 import { IsometricCameraController } from '../world/camera';
 import { createMaterialPalette } from '../world/materials';
-import { createSkyDomeTexture } from '../world/textures';
+import { createSkyDomeTexture, createTrailChevronTexture } from '../world/textures';
 import type {
   AvatarConfig,
   CameraMode,
+  ChairDef,
   EasterEggId,
   EmoteSymbol,
   HostCameraPreset,
@@ -39,6 +40,7 @@ import {
   findPath,
   getFloorHeight,
   isOnMezzanine,
+  isWalkable,
   MEZZANINE_HEIGHT,
   moveWithSlide,
   STAIR_BOUNDS,
@@ -57,6 +59,8 @@ export interface WorldCanvasHandle {
   triggerLocalPopup: (text: string, bgColor?: string) => void;
   triggerEasterEggVisual: (eggId: EasterEggId) => boolean | void;
   walkToStationAndInteract: (stationId: SopStationId) => void;
+  sitOnNearbyChair: () => void;
+  standUpFromChair: () => void;
 }
 
 interface WorldCanvasProps {
@@ -72,6 +76,9 @@ interface WorldCanvasProps {
   onPannedChange: (isPanned: boolean) => void;
   onNearbyStationChange: (station: SopStationId | null) => void;
   onNearbyEasterEggChange: (egg: EasterEggId | null) => void;
+  onNearbyChairChange: (chair: ChairDef | null) => void;
+  onSeatedChange: (seated: boolean) => void;
+  onPlayerStartedMoving: () => void;
   onInteractStation: (station: SopStationId) => void;
   onInteractEasterEgg: (egg: EasterEggId) => void;
   onZoneLockedToast: () => void;
@@ -99,6 +106,9 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
       onPannedChange,
       onNearbyStationChange,
       onNearbyEasterEggChange,
+      onNearbyChairChange,
+      onSeatedChange,
+      onPlayerStartedMoving,
       onInteractStation,
       onInteractEasterEgg,
       onZoneLockedToast,
@@ -120,6 +130,10 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
       triggerGong?: () => void;
       toggleToiletDoor?: () => boolean;
     }>({});
+    const chairActionsRef = useRef<{
+      sitOnNearby: () => void;
+      standUp: (playSound?: boolean) => void;
+    }>({ sitOnNearby: () => {}, standUp: () => {} });
     const barrierRefs = useRef<{
       lobby: THREE.Mesh | null;
       sales: THREE.Mesh | null;
@@ -132,22 +146,26 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
       x: number;
       z: number;
       rotY: number;
-      fpVelX: number;
-      fpVelZ: number;
       path: Array<[number, number]>;
       pendingInteractStation: SopStationId | null;
       pendingEasterEgg: EasterEggId | null;
+      seatedChair: ChairDef | null;
+      preSitPos: [number, number] | null;
+      sitBlend: number;
+      sitStartPos: [number, number, number];
       ring: ReturnType<typeof createDestinationRing> | null;
       avatar: ReturnType<typeof createPlayerAvatar> | null;
     }>({
       x: PLAYER_SPAWN[0],
       z: PLAYER_SPAWN[1],
       rotY: Math.PI * 0.5,
-      fpVelX: 0,
-      fpVelZ: 0,
       path: [],
       pendingInteractStation: null,
       pendingEasterEgg: null,
+      seatedChair: null,
+      preSitPos: null,
+      sitBlend: 1,
+      sitStartPos: [PLAYER_SPAWN[0], 0, PLAYER_SPAWN[1]],
       ring: null,
       avatar: null,
     });
@@ -158,6 +176,9 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
       onPannedChange,
       onNearbyStationChange,
       onNearbyEasterEggChange,
+      onNearbyChairChange,
+      onSeatedChange,
+      onPlayerStartedMoving,
       onInteractStation,
       onInteractEasterEgg,
       onZoneLockedToast,
@@ -169,6 +190,9 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
       onPannedChange,
       onNearbyStationChange,
       onNearbyEasterEggChange,
+      onNearbyChairChange,
+      onSeatedChange,
+      onPlayerStartedMoving,
       onInteractStation,
       onInteractEasterEgg,
       onZoneLockedToast,
@@ -216,8 +240,6 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
         const ctrl = controllerRef.current;
         const st = stateRef.current;
         if (!ctrl) return;
-        st.fpVelX = 0;
-        st.fpVelZ = 0;
         ctrl.setMode(mode, st.rotY);
         if (ceilingGroupRef.current) {
           ceilingGroupRef.current.visible = mode === 'first_person';
@@ -228,6 +250,9 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
           st.pendingEasterEgg = null;
           st.ring?.hide();
           st.avatar?.setVisible(false);
+          if (st.seatedChair) {
+            ctrl.setFirstPersonYaw(st.seatedChair.rotY + Math.PI);
+          }
         } else {
           st.avatar?.setVisible(true);
         }
@@ -260,13 +285,12 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
         const ctrl = controllerRef.current;
         if (!zone || !ctrl) return;
 
+        chairActionsRef.current.standUp(false);
         const [tx, tz] = zone.focusPos;
         const ty = getFloorHeight(tx, tz);
         const st = stateRef.current;
         st.x = tx;
         st.z = tz;
-        st.fpVelX = 0;
-        st.fpVelZ = 0;
         st.path = [];
         st.pendingInteractStation = null;
         st.pendingEasterEgg = null;
@@ -314,6 +338,7 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
           fireLockedToast();
           return;
         }
+        chairActionsRef.current.standUp(false);
         const meta = SOP_STATIONS[stationId];
         const st = stateRef.current;
         const py = getFloorHeight(st.x, st.z);
@@ -330,6 +355,12 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
           const [gx, gz] = path[path.length - 1];
           st.ring?.showAt(gx, gz, getFloorHeight(gx, gz));
         }
+      },
+      sitOnNearbyChair: () => {
+        chairActionsRef.current.sitOnNearby();
+      },
+      standUpFromChair: () => {
+        chairActionsRef.current.standUp(true);
       },
     }));
 
@@ -534,12 +565,29 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
       avatar.group.position.set(st.x, startY, st.z);
       avatar.setRotationY(st.rotY);
 
+      // 3D Glowing Floor Chevron Trail leading toward active targetStation
+      const MAX_CHEVRONS = 90;
+      const trailGeo = new THREE.PlaneGeometry(0.42, 0.42);
+      trailGeo.rotateX(-Math.PI / 2);
+      const trailMat = new THREE.MeshBasicMaterial({
+        map: createTrailChevronTexture(materials.registry),
+        color: 0xff5e00,
+        transparent: true,
+        opacity: 0.88,
+        depthWrite: false,
+      });
+      const trailMesh = new THREE.InstancedMesh(trailGeo, trailMat, MAX_CHEVRONS);
+      trailMesh.count = 0;
+      trailMesh.renderOrder = 3;
+      trailMesh.frustumCulled = false;
+
       scene.add(
         office.group,
         islands.group,
         lobbyBarrier,
         salesBarrier,
         warehouseBarrier,
+        trailMesh,
         remoteGroup,
         avatar.group,
         ring.group,
@@ -562,9 +610,92 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
       camCtrl.snapTo(st.x, st.z, startY);
       callbacksRef.current.onCameraModeChange(camCtrl.getMode());
 
+      const chairs = office.chairs ?? [];
       let lastZoneId: ZoneId | null = null;
       let lastNearbyStation: SopStationId | null = null;
       let lastNearbyEasterEgg: EasterEggId | null = null;
+      let lastNearbyChairId: string | null = null;
+      let lastNearbyChair: ChairDef | null = null;
+
+      const sitOnChair = (chair: ChairDef) => {
+        if (isWalkable(st.x, st.z, 0.22, hostPhaseRef.current)) {
+          st.preSitPos = [st.x, st.z];
+        } else {
+          st.preSitPos = null;
+        }
+        st.path = [];
+        st.pendingInteractStation = null;
+        st.pendingEasterEgg = null;
+        ring.hide();
+        st.seatedChair = chair;
+        st.sitStartPos = [st.x, getFloorHeight(st.x, st.z), st.z];
+        st.sitBlend = 0;
+        st.rotY = chair.rotY;
+        avatar.setSeated(true);
+        if (camCtrl.getMode() === 'first_person') {
+          camCtrl.setFirstPersonYaw(chair.rotY + Math.PI);
+        }
+        lastNearbyChairId = null;
+        lastNearbyChair = null;
+        callbacksRef.current.onNearbyChairChange(null);
+        callbacksRef.current.onSeatedChange(true);
+        playTap();
+      };
+
+      const standUp = (playSound = true) => {
+        const chair = st.seatedChair;
+        if (!chair) return;
+        const phase = hostPhaseRef.current;
+        let standX = chair.x;
+        let standZ = chair.z;
+        let found = false;
+
+        if (st.preSitPos && isWalkable(st.preSitPos[0], st.preSitPos[1], 0.22, phase)) {
+          standX = st.preSitPos[0];
+          standZ = st.preSitPos[1];
+          found = true;
+        }
+        if (!found) {
+          const backX = -Math.sin(chair.rotY);
+          const backZ = -Math.cos(chair.rotY);
+          const rightX = Math.cos(chair.rotY);
+          const rightZ = -Math.sin(chair.rotY);
+          const probes: Array<[number, number]> = [
+            [chair.x + backX * 0.58, chair.z + backZ * 0.58],
+            [chair.x + rightX * 0.62, chair.z + rightZ * 0.62],
+            [chair.x - rightX * 0.62, chair.z - rightZ * 0.62],
+            [chair.x + (backX + rightX) * 0.5, chair.z + (backZ + rightZ) * 0.5],
+            [chair.x + (backX - rightX) * 0.5, chair.z + (backZ - rightZ) * 0.5],
+            [chair.x + backX * 0.9, chair.z + backZ * 0.9],
+            [chair.x - backX * 0.6, chair.z - backZ * 0.6],
+          ];
+          for (const [px, pz] of probes) {
+            if (isWalkable(px, pz, 0.22, phase)) {
+              standX = px;
+              standZ = pz;
+              found = true;
+              break;
+            }
+          }
+        }
+        st.x = standX;
+        st.z = standZ;
+        st.seatedChair = null;
+        st.preSitPos = null;
+        st.sitBlend = 1;
+        avatar.setSeated(false);
+        callbacksRef.current.onSeatedChange(false);
+        if (playSound) playTap();
+      };
+
+      chairActionsRef.current = {
+        sitOnNearby: () => {
+          if (lastNearbyChair && !st.seatedChair) {
+            sitOnChair(lastNearbyChair);
+          }
+        },
+        standUp,
+      };
 
       const syncZoneAndProximity = (py: number) => {
         const z = getZoneAt(st.x, st.z);
@@ -602,6 +733,25 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
         if (closestEgg !== lastNearbyEasterEgg) {
           lastNearbyEasterEgg = closestEgg;
           callbacksRef.current.onNearbyEasterEggChange(closestEgg);
+        }
+
+        let closestChair: ChairDef | null = null;
+        if (!st.seatedChair) {
+          let closestChairDist = Infinity;
+          for (const c of chairs) {
+            if (Math.abs(py - c.y) > 0.65) continue;
+            const d = Math.hypot(st.x - c.x, st.z - c.z);
+            if (d <= 1.15 && d < closestChairDist) {
+              closestChairDist = d;
+              closestChair = c;
+            }
+          }
+        }
+        const nextChairId = closestChair?.id ?? null;
+        if (nextChairId !== lastNearbyChairId) {
+          lastNearbyChairId = nextChairId;
+          lastNearbyChair = closestChair;
+          callbacksRef.current.onNearbyChairChange(closestChair);
         }
       };
       syncZoneAndProximity(startY);
@@ -663,6 +813,10 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
         }
         const code = e.code;
         if (code === 'KeyE') {
+          if (st.seatedChair) {
+            standUp(true);
+            return;
+          }
           if (lastNearbyStation) {
             if (isStationLockedByPhase(hostPhaseRef.current, lastNearbyStation)) {
               fireLockedToast();
@@ -673,6 +827,10 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
           }
           if (lastNearbyEasterEgg) {
             callbacksRef.current.onInteractEasterEgg(lastNearbyEasterEgg);
+            return;
+          }
+          if (lastNearbyChair) {
+            sitOnChair(lastNearbyChair);
             return;
           }
         }
@@ -687,6 +845,9 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
           code === 'ArrowRight'
         ) {
           keys.add(code);
+          if (st.seatedChair) {
+            standUp(false);
+          }
           st.path = [];
           st.pendingInteractStation = null;
           st.pendingEasterEgg = null;
@@ -877,6 +1038,9 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
               st.pendingEasterEgg = null;
             }
 
+            if (st.seatedChair) {
+              standUp(false);
+            }
             const path = findPath(st.x, st.z, hitPoint.x, hitPoint.z, phase);
             if (path.length > 0) {
               st.path = path;
@@ -930,6 +1094,17 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
       let rafId = 0;
       let lastTime = performance.now();
       let totalElapsed = 0;
+      let notifiedFirstMove = false;
+
+      // Objective chevron trail cache & scratch math objects (zero per-frame allocations)
+      let trailPath: Array<[number, number]> = [];
+      let trailCumLen: number[] = [];
+      let trailTotalLen = 0;
+      let lastTrailTime = -1;
+      let lastTrailTarget: SopStationId | null = null;
+      let lastTrailPhase: HostPhase | null = null;
+      const trailDummy = new THREE.Object3D();
+      trailDummy.rotation.order = 'YXZ';
 
       let lastSoftwareRender = 0;
 
@@ -960,7 +1135,16 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
         const vj = virtualMoveRef.current;
         const moveRight = inRight + vj.right;
         const moveUp = inUp + vj.forward;
-        const hasMoveInput = Math.hypot(moveRight, moveUp) > 0.08;
+        const hasMoveInput = Math.abs(moveRight) > 0.08 || Math.abs(moveUp) > 0.08;
+
+        if (!notifiedFirstMove && (hasMoveInput || st.path.length > 0)) {
+          notifiedFirstMove = true;
+          callbacksRef.current.onPlayerStartedMoving();
+        }
+
+        if (hasMoveInput && st.seatedChair) {
+          standUp(false);
+        }
 
         let speedRatio = 0;
         const activeMode = camCtrl.getMode();
@@ -968,43 +1152,38 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
           office.ceilingGroup.visible = activeMode === 'first_person';
         }
 
-        if (activeMode === 'first_person') {
-          let targetVx = 0;
-          let targetVz = 0;
-          if (hasMoveInput) {
-            // Item 10: Steer camera smoothly with Left/Right and gently level pitch while walking
-            camCtrl.steerFirstPerson(moveRight, dt);
-            const hasFwd = Math.abs(moveUp) >= 0.1;
-            const forwardInput = hasFwd ? moveUp : Math.abs(moveRight) * 0.45;
-            const strafeInput = hasFwd ? moveRight * 0.2 : moveRight * 0.15;
-            const [wx, wz] = camCtrl.getFirstPersonWorldDir(strafeInput, forwardInput);
-            const mag = Math.min(1, Math.hypot(moveRight, moveUp));
-            targetVx = wx * FP_SPEED * mag;
-            targetVz = wz * FP_SPEED * mag;
-          }
-          const accelRate = hasMoveInput ? 10 : 12;
-          const velLerp = 1 - Math.exp(-accelRate * dt);
-          st.fpVelX = THREE.MathUtils.lerp(st.fpVelX, targetVx, velLerp);
-          st.fpVelZ = THREE.MathUtils.lerp(st.fpVelZ, targetVz, velLerp);
-          if (Math.hypot(st.fpVelX, st.fpVelZ) < 0.01 && !hasMoveInput) {
-            st.fpVelX = 0;
-            st.fpVelZ = 0;
-          }
+        let py = getFloorHeight(st.x, st.z);
 
-          const stepX = st.fpVelX * dt;
-          const stepZ = st.fpVelZ * dt;
-          if (Math.abs(stepX) > 1e-5 || Math.abs(stepZ) > 1e-5) {
-            const [nx, nz] = moveWithSlide(st.x, st.z, stepX, stepZ, 0.22, phase);
-            if (isPointLockedByPhase(phase, st.x + stepX, st.z + stepZ)) {
+        if (st.seatedChair) {
+          st.sitBlend = Math.min(1, st.sitBlend + dt * 7);
+          const ease = 1 - (1 - st.sitBlend) * (1 - st.sitBlend);
+          st.x = THREE.MathUtils.lerp(st.sitStartPos[0], st.seatedChair.x, ease);
+          st.z = THREE.MathUtils.lerp(st.sitStartPos[2], st.seatedChair.z, ease);
+          py = THREE.MathUtils.lerp(st.sitStartPos[1], st.seatedChair.y, ease);
+          st.rotY = st.seatedChair.rotY;
+          speedRatio = 0;
+        } else if (activeMode === 'first_person') {
+          // Upgrade 1: Zero-float instant-stop movement & calm in-place Left/Right turning
+          if (Math.abs(moveRight) > 0.08) {
+            camCtrl.turnFirstPersonInPlace(Math.sign(moveRight), dt);
+          }
+          if (Math.abs(moveUp) > 0.08) {
+            camCtrl.lockPitchToHorizon();
+            const [wx, wz] = camCtrl.getFirstPersonWorldDir(0, Math.sign(moveUp));
+            const step = FP_SPEED * Math.min(1, Math.abs(moveUp)) * dt;
+            const [nx, nz] = moveWithSlide(st.x, st.z, wx * step, wz * step, 0.22, phase);
+            if (isPointLockedByPhase(phase, st.x + wx * step, st.z + wz * step)) {
               fireLockedToast();
             }
-            if (Math.abs(nx - st.x) < Math.abs(stepX) * 0.25) st.fpVelX = 0;
-            if (Math.abs(nz - st.z) < Math.abs(stepZ) * 0.25) st.fpVelZ = 0;
+            const movedDist = Math.hypot(nx - st.x, nz - st.z);
             st.x = nx;
             st.z = nz;
+            speedRatio = movedDist > 0.0005 ? 1 : 0;
+          } else {
+            speedRatio = 0;
           }
-          speedRatio = Math.min(1, Math.hypot(st.fpVelX, st.fpVelZ) / FP_SPEED);
           st.rotY = camCtrl.getFirstPersonAvatarRotY();
+          py = getFloorHeight(st.x, st.z);
         } else if (hasMoveInput) {
           const [wx, wz] = IsometricCameraController.screenToWorldDir(moveRight, moveUp);
           const mag = Math.min(1, Math.hypot(moveRight, moveUp));
@@ -1018,6 +1197,7 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
           st.z = nz;
           st.rotY = lerpAngle(st.rotY, Math.atan2(wx, wz), 1 - Math.exp(-14 * dt));
           speedRatio = movedDist > 0.0005 ? 1 : 0.25;
+          py = getFloorHeight(st.x, st.z);
         } else if (st.path.length > 0) {
           const [tx, tz] = st.path[0];
           const dx = tx - st.x;
@@ -1051,14 +1231,102 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
             st.rotY = lerpAngle(st.rotY, Math.atan2(dx, dz), 1 - Math.exp(-14 * dt));
           }
           speedRatio = 1;
+          py = getFloorHeight(st.x, st.z);
         }
 
-        const py = getFloorHeight(st.x, st.z);
         avatar.group.position.set(st.x, py, st.z);
         avatar.setRotationY(st.rotY);
         avatar.updateWalkAnimation(speedRatio, totalElapsed);
         avatar.updateEmotes(dt);
         ring.update(dt);
+
+        // Update 3D Glowing Floor Trail to Next Objective (A* cached every 0.4s)
+        const targetId = targetStationRef.current;
+        if (isHostMode || !targetId) {
+          trailMesh.count = 0;
+        } else {
+          const targetMeta = SOP_STATIONS[targetId];
+          const distToTarget = Math.hypot(st.x - targetMeta.pos[0], st.z - targetMeta.pos[2]);
+          if (distToTarget < 1.8 && Math.abs(py - targetMeta.pos[1]) < 0.8) {
+            trailMesh.count = 0;
+          } else {
+            if (
+              lastTrailTime < 0 ||
+              totalElapsed - lastTrailTime >= 0.4 ||
+              targetId !== lastTrailTarget ||
+              phase !== lastTrailPhase
+            ) {
+              lastTrailTime = totalElapsed;
+              lastTrailTarget = targetId;
+              lastTrailPhase = phase;
+              trailMat.color.set(targetMeta.color);
+              const rawPath = findPath(st.x, st.z, targetMeta.pos[0], targetMeta.pos[2], phase);
+              if (rawPath.length > 0) {
+                trailPath = [[st.x, st.z], ...rawPath];
+              } else {
+                trailPath = [];
+              }
+              trailCumLen = [0];
+              trailTotalLen = 0;
+              for (let i = 1; i < trailPath.length; i++) {
+                trailTotalLen += Math.hypot(
+                  trailPath[i][0] - trailPath[i - 1][0],
+                  trailPath[i][1] - trailPath[i - 1][1],
+                );
+                trailCumLen.push(trailTotalLen);
+              }
+            }
+
+            if (trailPath.length < 2 || trailTotalLen < 1.7) {
+              trailMesh.count = 0;
+            } else {
+              const spacing = 0.65;
+              const startOffset = 0.75;
+              const endMargin = 0.85;
+              const phaseShift = (totalElapsed * 0.85) % spacing;
+              let count = 0;
+              let segIdx = 0;
+              for (
+                let d = startOffset + phaseShift;
+                d < trailTotalLen - endMargin && count < MAX_CHEVRONS;
+                d += spacing
+              ) {
+                while (segIdx < trailCumLen.length - 2 && trailCumLen[segIdx + 1] < d) {
+                  segIdx++;
+                }
+                const s0 = trailCumLen[segIdx];
+                const s1 = trailCumLen[segIdx + 1];
+                const segLen = Math.max(0.001, s1 - s0);
+                const t = THREE.MathUtils.clamp((d - s0) / segLen, 0, 1);
+                const ax = trailPath[segIdx][0];
+                const az = trailPath[segIdx][1];
+                const bx = trailPath[segIdx + 1][0];
+                const bz = trailPath[segIdx + 1][1];
+                const px = ax + (bx - ax) * t;
+                const pz = az + (bz - az) * t;
+                const y0 = getFloorHeight(ax, az);
+                const y1 = getFloorHeight(bx, bz);
+                const cy = getFloorHeight(px, pz);
+                const dx = bx - ax;
+                const dz = bz - az;
+                const yaw = Math.atan2(-dx, -dz);
+                const pitch = Math.atan2(y1 - y0, segLen);
+                const pulse = 0.88 + 0.16 * Math.sin(totalElapsed * 5.0 - count * 0.65);
+
+                trailDummy.position.set(px, cy + 0.022, pz);
+                trailDummy.rotation.set(pitch, yaw, 0);
+                trailDummy.scale.set(pulse, pulse, pulse);
+                trailDummy.updateMatrix();
+                trailMesh.setMatrixAt(count, trailDummy.matrix);
+                count++;
+              }
+              trailMesh.count = count;
+              if (count > 0) {
+                trailMesh.instanceMatrix.needsUpdate = true;
+              }
+            }
+          }
+        }
 
         // Smoothly lerp remote players (zero player-to-player collision)
         const remoteData = remotePlayersRef.current;
@@ -1082,7 +1350,7 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
         localPoseRef.current.camYaw = camCtrl.getFirstPersonYaw();
 
         callbacksRef.current.onLocalPositionChange(st.x, py, st.z, st.rotY);
-        camCtrl.update(st.x, st.z, dt, py);
+        camCtrl.update(st.x, st.z, dt, py, !!st.seatedChair);
         renderer.render(scene, camCtrl.camera);
       };
 
@@ -1100,6 +1368,7 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
         canvas.removeEventListener('pointercancel', onPointerUp);
         canvas.removeEventListener('wheel', onWheel);
 
+        chairActionsRef.current = { sitOnNearby: () => {}, standUp: () => {} };
         syncRemoteAvatarsRef.current = () => {};
         for (const handle of remoteAvatars.values()) {
           handle.dispose();

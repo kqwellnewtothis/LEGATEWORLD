@@ -87,3 +87,11 @@ export interface LocalPoseSnapshot {
   camYaw: number;
 }
 
+export interface ChairDef {
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+  rotY: number;
+  label: string;
+}
