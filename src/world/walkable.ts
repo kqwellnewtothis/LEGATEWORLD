@@ -179,7 +179,7 @@ export const OBSTACLES: ObstacleBox[] = [
   { minX: 1.88, maxX: 2.2, minZ: -13.24, maxZ: -12.86 },
 
   // ---- Exterior Islands ----
-  // Giant Hypermarket aisles, butcher counter, POS lane, trolleys
+  // Giant Hypermarket aisles, noodles promo display, POS lane, trolleys
   { minX: -10.95, maxX: -7.65, minZ: 4.2, maxZ: 4.9 },
   { minX: -10.95, maxX: -7.65, minZ: 6.1, maxZ: 6.8 },
   { minX: -12.05, maxX: -9.65, minZ: 2.3, maxZ: 3.2 },

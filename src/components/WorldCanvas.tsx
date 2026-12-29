@@ -339,8 +339,22 @@ export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(
           return;
         }
         chairActionsRef.current.standUp(false);
-        const meta = SOP_STATIONS[stationId];
+        const ctrl = controllerRef.current;
         const st = stateRef.current;
+        if (ctrl && ctrl.getMode() === 'overview') {
+          ctrl.setMode('isometric');
+          if (ceilingGroupRef.current) {
+            ceilingGroupRef.current.visible = false;
+          }
+          st.avatar?.setVisible(true);
+          ctrl.recenter();
+          callbacksRef.current.onCameraModeChange('isometric');
+          callbacksRef.current.onPannedChange(false);
+        } else if (ctrl && ctrl.getMode() === 'isometric') {
+          ctrl.recenter();
+          callbacksRef.current.onPannedChange(false);
+        }
+        const meta = SOP_STATIONS[stationId];
         const py = getFloorHeight(st.x, st.z);
         const dist = Math.hypot(st.x - meta.pos[0], st.z - meta.pos[2]);
         if (dist <= meta.radius && Math.abs(py - meta.pos[1]) < 0.8) {

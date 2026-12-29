@@ -1,4 +1,6 @@
 import { useState, type FormEvent } from 'react';
+import type { FinisherEntry } from '../lib/useMultiplayer';
+import { formatRelayTime } from '../state/sopState';
 import type { HostCameraPreset, HostPhase } from '../world/types';
 
 interface HostPanelProps {
@@ -9,9 +11,12 @@ interface HostPanelProps {
   onlineCount: number;
   completedCount: number;
   stepCounts: number[];
+  finishers: FinisherEntry[];
   isMultiplayerLive: boolean;
   onSelectPreset: (preset: HostCameraPreset) => void;
 }
+
+const RANK_MEDALS = ['🥇', '🥈', '🥉', '4', '5'];
 
 const PHASES: Array<{ id: HostPhase; label: string; desc: string }> = [
   { id: 'FREE_ROAM', label: 'FREE ROAM', desc: 'All zones unlocked' },
@@ -37,6 +42,7 @@ export function HostPanel({
   onlineCount,
   completedCount,
   stepCounts,
+  finishers,
   isMultiplayerLive,
   onSelectPreset,
 }: HostPanelProps) {
@@ -89,6 +95,8 @@ export function HostPanel({
       </aside>
     );
   }
+
+  const topFive = finishers.slice(0, 5);
 
   return (
     <aside id="host-control-bar" className="host-panel host-bar" aria-label="Presenter controls">
@@ -155,6 +163,23 @@ export function HostPanel({
                 </span>
               ))}
             </div>
+          </div>
+
+          <div id="host-leaderboard" className="host-group">
+            <span className="host-group-label">🏆 Top 5 Fastest Finishers</span>
+            {topFive.length === 0 ? (
+              <div className="host-lb-empty">Waiting for first finisher...</div>
+            ) : (
+              <ol className="host-lb-list">
+                {topFive.map((f, idx) => (
+                  <li key={f.id} className="host-lb-row">
+                    <span className="host-lb-rank">#{idx + 1} {idx < 3 ? RANK_MEDALS[idx] : ''}</span>
+                    <span className="host-lb-name">{f.username}</span>
+                    <strong className="host-lb-time">{formatRelayTime(f.durationSec)}</strong>
+                  </li>
+                ))}
+              </ol>
+            )}
           </div>
         </div>
       )}

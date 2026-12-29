@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { playBlocked, playTap, playWhatsApp } from '../lib/sfx';
+import { playBeep, playBlocked, playTap, playWhatsApp } from '../lib/sfx';
 import type { SopProgressState } from '../state/sopState';
 import type { DocKey, SopStationId } from '../world/types';
 
@@ -19,34 +19,34 @@ interface SopModalProps {
 const GIANT_CARDS = [
   {
     num: 1,
-    emoji: '🐟',
-    title: 'Order Slip',
-    subtitle: 'Custom-cut salmon for Friday',
-    detail: 'Just like Sales creating a Sales Order (SO) with site drawings at the counter.',
+    emoji: '🍜',
+    title: 'Pick Instant Noodles',
+    subtitle: 'Grab a pack off the shelf',
+    detail: 'Just like Sales creating the SO + Drawings.',
     accent: '#FB8C00',
   },
   {
     num: 2,
-    emoji: 'STAMP',
-    title: 'Cashier Deposit Stamp',
-    subtitle: 'POS scans & stamps PAID',
-    detail: 'Just like Accounts verifying the deposit and submitting the SO into Synergix.',
-    accent: '#0E8A72',
+    emoji: '🛒',
+    title: 'Queue at Checkout',
+    subtitle: 'Line it up on the belt',
+    detail: 'Just like Ops printing SOs 2–3 days out.',
+    accent: '#F59E0B',
   },
   {
     num: 3,
-    emoji: '🔪',
-    title: 'Back Kitchen',
-    subtitle: 'Only cuts once stamped PAID',
-    detail: 'Just like Production waiting for the Work Order after Synergix clears.',
-    accent: '#D97706',
+    emoji: '💳',
+    title: 'Cashier Scans & Pays (BEEP! PAID)',
+    subtitle: "Can't walk out without paying",
+    detail: 'Just like Accounts verifying Deposit & submitting to Synergix.',
+    accent: '#0E8A72',
   },
   {
     num: 4,
     emoji: '🧾',
-    title: 'Doorstep Delivery Photo + Official Giant Receipt',
-    subtitle: 'Proof of drop-off closes the register',
-    detail: 'Just like WhatsApp e-DO signature unlocking the final Accounts Invoice!',
+    title: 'Bagged + Official Giant Receipt',
+    subtitle: 'Handover confirmed & receipt printed',
+    detail: 'Just like WhatsApp e-DO + Final Accounts Invoice!',
     accent: '#2E7D32',
   },
 ];
@@ -69,8 +69,9 @@ export function SopModal({
   onCompleteStep6,
   onClose,
 }: SopModalProps) {
-  // Act 1 Giant card stepper
+  // Act 1 Giant card stepper & interactive barcode scanner
   const [giantCardIdx, setGiantCardIdx] = useState(0);
+  const [scanCount, setScanCount] = useState(0);
 
   // Step 4 Fabrication progress bar (2 seconds)
   const [fabState, setFabState] = useState<'idle' | 'running' | 'done'>(
@@ -149,11 +150,12 @@ export function SopModal({
   );
 
   // ------------------------------------------------------------------
-  // ACT 1 — GIANT HYPERMARKET WARM-UP
+  // ACT 1 — GIANT HYPERMARKET WARM-UP (INSTANT NOODLES)
   // ------------------------------------------------------------------
   if (stationId === 'giant') {
     const card = GIANT_CARDS[giantCardIdx];
     const isLast = giantCardIdx === GIANT_CARDS.length - 1;
+    const isPayCard = giantCardIdx === 2;
     return renderBackdrop(
       <div className="sop-stack">
         <div className="sop-eyebrow-row">
@@ -164,19 +166,40 @@ export function SopModal({
             Card {giantCardIdx + 1} of {GIANT_CARDS.length}
           </span>
         </div>
-        <h2 className="sop-title">Giant Hypermarket @ Tampines</h2>
+        <h2 className="sop-title">Buying Instant Noodles at Giant</h2>
         <p className="sop-lead">
-          Same mental model as Legate&apos;s Order-to-Cash relay race.
+          Same everyday mental model as Legate&apos;s Order-to-Cash relay race.
         </p>
 
         <div className="giant-card" style={{ borderColor: card.accent }}>
           <div className="giant-card-badge" style={{ backgroundColor: card.accent }}>
-            {card.emoji === 'STAMP' ? 'PAID' : card.emoji}
+            {card.emoji}
           </div>
           <div className="giant-card-step">Step {card.num}</div>
           <h3 className="giant-card-title">{card.title}</h3>
           <p className="giant-card-sub">{card.subtitle}</p>
           <p className="giant-card-detail">{card.detail}</p>
+        </div>
+
+        {/* Interactive Supermarket Barcode Scanner */}
+        <div className="scanner-box">
+          <button
+            id="btn-scan-noodles"
+            type="button"
+            className={`scanner-btn ${isPayCard ? 'scanner-btn-highlight' : ''}`}
+            onClick={() => {
+              playBeep();
+              setScanCount((c) => c + 1);
+            }}
+          >
+            <span>📡 Scan Instant Noodles (BEEP!)</span>
+            {scanCount > 0 && <span className="scanner-count">×{scanCount}</span>}
+          </button>
+          {scanCount > 0 && (
+            <div id="scanner-readout" className="scanner-readout" role="status">
+              BEEP! INSTANT NOODLES (5-PACK) — $2.95 • PAID ✓
+            </div>
+          )}
         </div>
 
         <div className="giant-dots" aria-hidden="true">
@@ -233,7 +256,7 @@ export function SopModal({
         </span>
         <h2 className="sop-title">Sales / Field Counter</h2>
         <p className="sop-analogy">
-          <strong>Giant Analogy:</strong> Counter staff prints your custom-cut salmon order ticket.
+          <strong>Giant Analogy:</strong> Picking your instant noodles off the Giant shelf.
         </p>
         <div className="sop-info-card">
           <div className="sop-doc-row">
@@ -296,7 +319,7 @@ export function SopModal({
         </span>
         <h2 className="sop-title">Operations SO Printer</h2>
         <p className="sop-analogy">
-          <strong>Giant Analogy:</strong> Checking Friday&apos;s pickup schedule before sending the ticket to the cashier.
+          <strong>Giant Analogy:</strong> Queuing at checkout and lining your noodle packs up on the belt.
         </p>
         <div className="sop-info-card">
           <p className="sop-card-text">
@@ -337,7 +360,7 @@ export function SopModal({
           </h2>
           <p className="sop-lead">
             <strong>Giant Analogy:</strong>{' '}
-            <em>&ldquo;No cashier PAID stamp = Back kitchen won&apos;t cut the salmon.&rdquo;</em>
+            <em>&ldquo;No cashier BEEP! PAID scan = Can&apos;t bag the noodles and walk out of Giant.&rdquo;</em>
           </p>
           <div className="sop-info-card blocker-info">
             <p className="sop-card-text">
@@ -367,7 +390,7 @@ export function SopModal({
         </span>
         <h2 className="sop-title">Warehouse / Production</h2>
         <p className="sop-analogy">
-          <strong>Giant Analogy:</strong> Back kitchen cuts &amp; packs the salmon, then rings the bell.
+          <strong>Giant Analogy:</strong> Payment cleared! Bagging and packing your paid instant noodles for handover.
         </p>
 
         <div className="sop-info-card">
@@ -616,7 +639,7 @@ export function SopModal({
         </span>
         <h2 className="sop-title">Verify Deposit &amp; Submit Synergix</h2>
         <p className="sop-analogy">
-          <strong>Giant Analogy:</strong> Cashier scans the ticket into POS and stamps{' '}
+          <strong>Giant Analogy:</strong> Cashier scans the instant noodles (BEEP!) and marks them{' '}
           <strong>PAID</strong>.
         </p>
         <div className="sop-info-card">
@@ -681,8 +704,8 @@ export function SopModal({
       </span>
       <h2 className="sop-title">Full Doc Set &amp; Final Invoice</h2>
       <p className="sop-analogy">
-        <strong>Giant Analogy:</strong> Cashier matches slip + signed delivery + payment to print
-        the official Giant Receipt.
+        <strong>Giant Analogy:</strong> Bagged noodles + confirmed handover prints the official
+        Giant Receipt.
       </p>
 
       {alreadyInvoiced ? (

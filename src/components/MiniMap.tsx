@@ -7,6 +7,7 @@ interface MiniMapProps {
   localPoseRef: MutableRefObject<LocalPoseSnapshot>;
   remotePlayersRef: MutableRefObject<Map<string, RemotePlayerState>>;
   targetStation: SopStationId | null;
+  embedded?: boolean;
 }
 
 const WORLD_MIN_X = -26.2;
@@ -50,14 +51,16 @@ export function MiniMap({
   localPoseRef,
   remotePlayersRef,
   targetStation,
+  embedded = false,
 }: MiniMapProps) {
   const [expanded, setExpanded] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 720 : true,
   );
+  const isExpanded = embedded || expanded;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
-    if (!expanded) return;
+    if (!isExpanded) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -173,7 +176,19 @@ export function MiniMap({
 
     rafId = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(rafId);
-  }, [expanded, localPoseRef, remotePlayersRef, targetStation]);
+  }, [isExpanded, localPoseRef, remotePlayersRef, targetStation]);
+
+  if (embedded) {
+    return (
+      <div id="minimap-embedded" className="minimap-embedded" aria-label="Mini-map">
+        <canvas
+          ref={canvasRef}
+          className="minimap-canvas minimap-canvas-embedded"
+          style={{ width: CSS_W, height: CSS_H }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div id="minimap-widget" className="minimap-widget" aria-label="Mini-map">
@@ -181,13 +196,13 @@ export function MiniMap({
         id="btn-minimap-toggle"
         type="button"
         className="minimap-toggle"
-        aria-expanded={expanded}
+        aria-expanded={isExpanded}
         onClick={() => setExpanded((v) => !v)}
       >
         <span>🗺️ Map</span>
-        <span aria-hidden="true">{expanded ? '▾' : '▸'}</span>
+        <span aria-hidden="true">{isExpanded ? '▾' : '▸'}</span>
       </button>
-      {expanded && (
+      {isExpanded && (
         <div className="minimap-body">
           <canvas
             ref={canvasRef}

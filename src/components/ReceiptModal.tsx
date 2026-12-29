@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { RECEIPT_CHECKPOINTS } from '../state/sopState';
+import { formatRelayTime, RECEIPT_CHECKPOINTS } from '../state/sopState';
 
 interface ReceiptModalProps {
   username: string;
   completedAt: string | null;
+  relayDurationSec: number | null;
+  finisherRank: number | null;
   completedCount: number;
   onlineCount: number;
   onClose: () => void;
@@ -33,14 +35,20 @@ function formatReceiptDate(iso: string | null): string {
   });
 }
 
+function formatTimeLine(relayDurationSec: number | null, finisherRank: number | null): string {
+  const timeStr = formatRelayTime(relayDurationSec);
+  return finisherRank ? `${timeStr} • FINISHER #${finisherRank}` : timeStr;
+}
+
 function downloadReceiptPng(
   username: string,
   timestamp: string,
+  timeLine: string,
   completedCount: number,
   onlineCount: number,
 ): void {
   const w = 640;
-  const h = 980;
+  const h = 1014;
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
@@ -57,10 +65,10 @@ function downloadReceiptPng(
   ctx.beginPath();
   ctx.moveTo(36, 178);
   ctx.lineTo(w - 36, 178);
-  ctx.moveTo(36, 294);
-  ctx.lineTo(w - 36, 294);
-  ctx.moveTo(36, 738);
-  ctx.lineTo(w - 36, 738);
+  ctx.moveTo(36, 326);
+  ctx.lineTo(w - 36, 326);
+  ctx.moveTo(36, 770);
+  ctx.lineTo(w - 36, 770);
   ctx.stroke();
   ctx.setLineDash([]);
 
@@ -83,9 +91,12 @@ function downloadReceiptPng(
   ctx.fillText(`PLAYER : ${username}`, 44, 214);
   ctx.fillText(`DATE   : ${timestamp}`, 44, 244);
   ctx.fillText('JOB REF: #LG-2026-0932', 44, 274);
+  ctx.fillStyle = '#0E8A72';
+  ctx.font = 'bold 18px "Courier New", Courier, monospace';
+  ctx.fillText(`TIME   : ${timeLine}`, 44, 304);
 
   // Checkpoints
-  let y = 340;
+  let y = 372;
   for (const cp of RECEIPT_CHECKPOINTS) {
     ctx.fillStyle = '#0E8A72';
     ctx.font = 'bold 20px "Courier New", Courier, monospace';
@@ -100,12 +111,12 @@ function downloadReceiptPng(
   ctx.textAlign = 'center';
   ctx.fillStyle = '#0F172A';
   ctx.font = 'bold 20px "Courier New", Courier, monospace';
-  ctx.fillText('CASH FLOW IS A RELAY RACE.', w / 2, 786);
-  ctx.fillText('Clean handoffs = Cash in the bank.', w / 2, 816);
+  ctx.fillText('CASH FLOW IS A RELAY RACE.', w / 2, 818);
+  ctx.fillText('Clean handoffs = Cash in the bank.', w / 2, 848);
 
   ctx.fillStyle = '#334155';
   ctx.font = 'bold 17px "Courier New", Courier, monospace';
-  ctx.fillText(`Colleagues Completed: ${completedCount} / ${onlineCount} Online`, w / 2, 862);
+  ctx.fillText(`Colleagues Completed: ${completedCount} / ${onlineCount} Online`, w / 2, 894);
 
   // Faux barcode
   let bx = 170;
@@ -113,11 +124,11 @@ function downloadReceiptPng(
   const pattern = [4, 2, 6, 3, 2, 5, 4, 2, 3, 6, 2, 4, 5, 2, 3, 4, 6, 2, 3, 2, 5, 3, 4, 2, 6];
   for (let i = 0; i < pattern.length; i++) {
     const bw = pattern[i] * 1.4;
-    if (i % 2 === 0) ctx.fillRect(bx, 888, bw, 46);
+    if (i % 2 === 0) ctx.fillRect(bx, 920, bw, 46);
     bx += bw + 4;
   }
   ctx.font = '13px "Courier New", Courier, monospace';
-  ctx.fillText('LG-2026-0932-SOP-OK', w / 2, 954);
+  ctx.fillText('LG-2026-0932-SOP-OK', w / 2, 988);
 
   const link = document.createElement('a');
   const safeName = username.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 18) || 'guest';
@@ -129,11 +140,17 @@ function downloadReceiptPng(
 export function ReceiptModal({
   username,
   completedAt,
+  relayDurationSec,
+  finisherRank,
   completedCount,
   onlineCount,
   onClose,
 }: ReceiptModalProps) {
   const timestamp = useMemo(() => formatReceiptDate(completedAt), [completedAt]);
+  const timeLine = useMemo(
+    () => formatTimeLine(relayDurationSec, finisherRank),
+    [finisherRank, relayDurationSec],
+  );
   const confettiRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -236,6 +253,7 @@ export function ReceiptModal({
               <div><span>PLAYER :</span> <strong>{username || 'Guest'}</strong></div>
               <div><span>DATE   :</span> <span>{timestamp}</span></div>
               <div><span>JOB REF:</span> <strong>#LG-2026-0932</strong></div>
+              <div className="receipt-time-row"><span>TIME   :</span> <strong>{timeLine}</strong></div>
             </div>
 
             <div className="receipt-rule" />
@@ -276,7 +294,15 @@ export function ReceiptModal({
             id="btn-download-receipt"
             type="button"
             className="btn-primary-save"
-            onClick={() => downloadReceiptPng(username || 'Guest', timestamp, completedCount, onlineCount)}
+            onClick={() =>
+              downloadReceiptPng(
+                username || 'Guest',
+                timestamp,
+                timeLine,
+                completedCount,
+                onlineCount,
+              )
+            }
           >
             Download / Save Receipt Image
           </button>

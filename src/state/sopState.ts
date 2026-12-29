@@ -33,6 +33,18 @@ export interface SopProgressState {
   step: number; // 0..6
   docs: Record<DocKey, boolean>;
   completedAt: string | null;
+  relayStartAt: number | null;
+  relayDurationSec: number | null;
+}
+
+export function formatRelayTime(seconds: number | null | undefined): string {
+  if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds < 0) {
+    return '--';
+  }
+  const total = Math.max(1, Math.round(seconds));
+  const mins = Math.floor(total / 60);
+  const secs = total % 60;
+  return mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
 }
 
 export interface SopStationMeta {
@@ -59,6 +71,8 @@ export const INITIAL_SOP_PROGRESS: SopProgressState = {
     INVOICE: false,
   },
   completedAt: null,
+  relayStartAt: null,
+  relayDurationSec: null,
 };
 
 export const SOP_STATIONS: Record<SopStationId, SopStationMeta> = {
@@ -144,32 +158,32 @@ export const RECEIPT_CHECKPOINTS: Array<{
   {
     step: 1,
     label: 'SO Created + Drawings',
-    analogy: 'Counter prints the custom salmon order ticket.',
+    analogy: 'Grabbed instant noodles off the Giant shelf.',
   },
   {
     step: 2,
     label: 'SO Printed (2–3 Days Out)',
-    analogy: 'Checking Friday’s pickup schedule before cashier.',
+    analogy: 'Queued at checkout & lined up on the belt.',
   },
   {
     step: 3,
     label: 'Deposit & Synergix OK',
-    analogy: 'Cashier scans ticket & stamps PAID at POS.',
+    analogy: 'Cashier scanned BEEP! PAID at POS.',
   },
   {
     step: 4,
     label: 'WO Fabricated + e-DO',
-    analogy: 'Back kitchen cuts, packs & rings the bell.',
+    analogy: 'Paid packs bagged & prepped for handover.',
   },
   {
     step: 5,
     label: 'e-DO Signed (3-Attempt Rule)',
-    analogy: 'HDB doorstep photo confirmed via WhatsApp.',
+    analogy: 'Handover confirmed via WhatsApp e-DO.',
   },
   {
     step: 6,
     label: 'Full Doc Set & Invoice',
-    analogy: 'Matched slip + signed e-DO prints Giant Receipt.',
+    analogy: 'Full doc set prints the Official Receipt.',
   },
 ];
 
@@ -190,11 +204,21 @@ export function loadSopProgress(): SopProgressState {
       typeof parsed.step === 'number' && Number.isFinite(parsed.step)
         ? Math.max(0, Math.min(6, Math.floor(parsed.step)))
         : 0;
+    const relayStartAt =
+      typeof parsed.relayStartAt === 'number' && Number.isFinite(parsed.relayStartAt)
+        ? parsed.relayStartAt
+        : null;
+    const relayDurationSec =
+      typeof parsed.relayDurationSec === 'number' && Number.isFinite(parsed.relayDurationSec)
+        ? Math.max(1, Math.round(parsed.relayDurationSec))
+        : null;
     return {
       giantCompleted: Boolean(parsed.giantCompleted),
       step,
       docs,
       completedAt: typeof parsed.completedAt === 'string' ? parsed.completedAt : null,
+      relayStartAt,
+      relayDurationSec,
     };
   } catch {
     return { ...INITIAL_SOP_PROGRESS, docs: { ...INITIAL_SOP_PROGRESS.docs } };
@@ -222,6 +246,8 @@ export function resetSopProgress(): SopProgressState {
       INVOICE: false,
     },
     completedAt: null,
+    relayStartAt: Date.now(),
+    relayDurationSec: null,
   };
   saveSopProgress(next);
   return next;

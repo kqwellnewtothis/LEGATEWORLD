@@ -215,7 +215,7 @@ export function createAvatar(
   placket.position.set(0, torsoY + torsoLen * 0.5 + 0.04, torsoRadius * 0.74);
   bodyGroup.add(placket);
 
-  // Optional butcher/cashier apron
+  // Optional cashier apron
   if (options?.apron) {
     const apron = new THREE.Mesh(
       new THREE.CapsuleGeometry(torsoRadius * 0.92, torsoLen * 0.72, 3, 8),

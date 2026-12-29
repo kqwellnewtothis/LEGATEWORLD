@@ -4,6 +4,13 @@ import { isSupabaseConfigured, supabase } from './supabase';
 import { PLAYER_SPAWN } from '../world/zones';
 import type { AvatarConfig, EmoteSymbol, HostPhase } from '../world/types';
 
+export interface FinisherEntry {
+  id: string;
+  username: string;
+  durationSec: number;
+  completedAtMs: number;
+}
+
 export interface RemotePlayerState {
   id: string;
   config: AvatarConfig;
@@ -24,15 +31,20 @@ interface PresencePayload {
   step: number;
   completed: boolean;
   isHost?: boolean;
+  completionSeconds?: number | null;
+  completedAtMs?: number | null;
 }
 
 interface UseMultiplayerParams {
   avatarConfig: AvatarConfig;
   sopStep: number;
   sopCompleted: boolean;
+  relayDurationSec: number | null;
+  completedAtMs: number | null;
   isHostMode: boolean;
   isHostUnlocked: boolean;
   onRemoteEmote: (playerId: string, emoji: EmoteSymbol) => void;
+  onRemoteFinisher: (username: string, durationSec: number) => void;
 }
 
 export interface MultiplayerState {
@@ -42,12 +54,15 @@ export interface MultiplayerState {
   onlineCount: number;
   completedCount: number;
   stepCounts: number[]; // length 7: indices 0..6
+  finishers: FinisherEntry[];
+  localFinisherRank: number | null;
   hostPhase: HostPhase;
   presenceVersion: number;
   remotePlayersRef: React.MutableRefObject<Map<string, RemotePlayerState>>;
   sendPosition: (x: number, y: number, z: number, rotY: number) => void;
   sendEmote: (emoji: EmoteSymbol) => void;
   broadcastPhase: (phase: HostPhase) => void;
+  broadcastFinish: (username: string, durationSec: number) => void;
 }
 
 const VALID_PHASES: HostPhase[] = ['FREE_ROAM', 'LOBBY_ONLY', 'ACT1_GIANT', 'ACT2_FULL_SOP'];
@@ -74,13 +89,17 @@ export function useMultiplayer({
   avatarConfig,
   sopStep,
   sopCompleted,
+  relayDurationSec,
+  completedAtMs,
   isHostMode,
   isHostUnlocked,
   onRemoteEmote,
+  onRemoteFinisher,
 }: UseMultiplayerParams): MultiplayerState {
   const localId = useMemo(() => createClientId(), []);
   const channelRef = useRef<RealtimeChannel | null>(null);
   const remotePlayersRef = useRef<Map<string, RemotePlayerState>>(new Map());
+  const announcedFinishersRef = useRef<Set<string>>(new Set());
   const lastSendTimeRef = useRef<number>(0);
   const lastSentPoseRef = useRef<{ x: number; y: number; z: number; rotY: number } | null>(null);
 
@@ -88,6 +107,10 @@ export function useMultiplayer({
   const [hostPhase, setHostPhase] = useState<HostPhase>('FREE_ROAM');
   const [onlineCount, setOnlineCount] = useState(1);
   const [completedCount, setCompletedCount] = useState(sopCompleted ? 1 : 0);
+  const [finishers, setFinishers] = useState<FinisherEntry[]>([]);
+  const [localFinisherRank, setLocalFinisherRank] = useState<number | null>(
+    sopCompleted ? 1 : null,
+  );
   const [stepCounts, setStepCounts] = useState<number[]>(() => {
     const arr = new Array<number>(7).fill(0);
     arr[Math.max(0, Math.min(6, sopStep))] = 1;
@@ -99,19 +122,25 @@ export function useMultiplayer({
     avatarConfig,
     sopStep,
     sopCompleted,
+    relayDurationSec,
+    completedAtMs,
     isHostMode,
     isHostUnlocked,
     hostPhase,
     onRemoteEmote,
+    onRemoteFinisher,
   });
   latestRef.current = {
     avatarConfig,
     sopStep,
     sopCompleted,
+    relayDurationSec,
+    completedAtMs,
     isHostMode,
     isHostUnlocked,
     hostPhase,
     onRemoteEmote,
+    onRemoteFinisher,
   };
 
   // Keep solo stats synced accurately when offline or disconnected
@@ -122,7 +151,21 @@ export function useMultiplayer({
     const arr = new Array<number>(7).fill(0);
     arr[Math.max(0, Math.min(6, sopStep))] = 1;
     setStepCounts(arr);
-  }, [isConnected, sopCompleted, sopStep]);
+    if (sopCompleted && typeof relayDurationSec === 'number' && relayDurationSec > 0) {
+      setFinishers([
+        {
+          id: localId,
+          username: avatarConfig.username || 'Guest',
+          durationSec: relayDurationSec,
+          completedAtMs: completedAtMs ?? Date.now(),
+        },
+      ]);
+      setLocalFinisherRank(1);
+    } else {
+      setFinishers([]);
+      setLocalFinisherRank(sopCompleted ? 1 : null);
+    }
+  }, [avatarConfig.username, completedAtMs, isConnected, localId, relayDurationSec, sopCompleted, sopStep]);
 
   const recomputePresenceStats = useCallback((channel: RealtimeChannel) => {
     const state = channel.presenceState<PresencePayload>();
@@ -132,6 +175,7 @@ export function useMultiplayer({
     let totalOnline = 0;
     let totalCompleted = 0;
     const counts = new Array<number>(7).fill(0);
+    const finisherList: FinisherEntry[] = [];
 
     for (const metas of Object.values(state)) {
       if (!metas || metas.length === 0) continue;
@@ -142,7 +186,26 @@ export function useMultiplayer({
       const completed = Boolean(meta.completed);
 
       totalOnline += 1;
-      if (completed) totalCompleted += 1;
+      if (completed) {
+        totalCompleted += 1;
+        const dur =
+          typeof meta.completionSeconds === 'number' &&
+          Number.isFinite(meta.completionSeconds) &&
+          meta.completionSeconds > 0
+            ? Math.round(meta.completionSeconds)
+            : null;
+        if (dur !== null) {
+          finisherList.push({
+            id: meta.id,
+            username: (meta.username || 'Guest').slice(0, 18),
+            durationSec: dur,
+            completedAtMs:
+              typeof meta.completedAtMs === 'number' && Number.isFinite(meta.completedAtMs)
+                ? meta.completedAtMs
+                : Number.MAX_SAFE_INTEGER,
+          });
+        }
+      }
       counts[stepClamped] += 1;
 
       if (meta.id === localId) continue;
@@ -184,8 +247,21 @@ export function useMultiplayer({
       }
     }
 
+    // Rank finishers by completion timestamp ascending (FINISHER #1, #2, #3...)
+    const byCompletionOrder = [...finisherList].sort((a, b) => a.completedAtMs - b.completedAtMs);
+    const localOrderIdx = byCompletionOrder.findIndex((f) => f.id === localId);
+    setLocalFinisherRank(
+      localOrderIdx >= 0 ? localOrderIdx + 1 : latestRef.current.sopCompleted ? Math.max(1, totalCompleted) : null,
+    );
+
+    // Sort leaderboard fastest-first by durationSec (tie-break by earlier completedAtMs)
+    const byFastest = [...finisherList].sort(
+      (a, b) => a.durationSec - b.durationSec || a.completedAtMs - b.completedAtMs,
+    );
+
     setOnlineCount(Math.max(1, totalOnline));
     setCompletedCount(totalCompleted);
+    setFinishers(byFastest);
     setStepCounts(counts);
     setPresenceVersion((v) => v + 1);
   }, [localId]);
@@ -264,6 +340,19 @@ export function useMultiplayer({
       }
     });
 
+    channel.on('broadcast', { event: 'finish' }, ({ payload }) => {
+      const p = payload as { id?: string; username?: string; durationSec?: number };
+      if (!p?.id || p.id === localId) return;
+      if (announcedFinishersRef.current.has(p.id)) return;
+      const dur =
+        typeof p.durationSec === 'number' && Number.isFinite(p.durationSec) && p.durationSec > 0
+          ? Math.round(p.durationSec)
+          : null;
+      if (dur === null) return;
+      announcedFinishersRef.current.add(p.id);
+      latestRef.current.onRemoteFinisher((p.username || 'Guest').slice(0, 18), dur);
+    });
+
     channel.subscribe((status) => {
       if (status === 'SUBSCRIBED') {
         setIsConnected(true);
@@ -276,6 +365,8 @@ export function useMultiplayer({
           step: cur.sopStep,
           completed: cur.sopCompleted,
           isHost: cur.isHostMode,
+          completionSeconds: cur.relayDurationSec,
+          completedAtMs: cur.completedAtMs,
         } satisfies PresencePayload);
       } else if (status === 'CLOSED' || status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
         setIsConnected(false);
@@ -285,12 +376,13 @@ export function useMultiplayer({
     return () => {
       channelRef.current = null;
       remotePlayersRef.current.clear();
+      announcedFinishersRef.current.clear();
       setIsConnected(false);
       void client.removeChannel(channel);
     };
   }, [localId, recomputePresenceStats]);
 
-  // Re-track Presence whenever profile or SOP progress changes
+  // Re-track Presence whenever profile, SOP progress, or relay timer changes
   useEffect(() => {
     const channel = channelRef.current;
     if (!channel || !isConnected) return;
@@ -302,8 +394,10 @@ export function useMultiplayer({
       step: sopStep,
       completed: sopCompleted,
       isHost: isHostMode,
+      completionSeconds: relayDurationSec,
+      completedAtMs,
     } satisfies PresencePayload);
-  }, [avatarConfig, isConnected, isHostMode, localId, sopCompleted, sopStep]);
+  }, [avatarConfig, completedAtMs, isConnected, isHostMode, localId, relayDurationSec, sopCompleted, sopStep]);
 
   // Throttled broadcast at max 8 Hz (125 ms) ONLY when moving/rotating
   const sendPosition = useCallback(
@@ -366,6 +460,23 @@ export function useMultiplayer({
     [isConnected],
   );
 
+  const broadcastFinish = useCallback(
+    (username: string, durationSec: number) => {
+      const channel = channelRef.current;
+      if (!channel || !isConnected) return;
+      void channel.send({
+        type: 'broadcast',
+        event: 'finish',
+        payload: {
+          id: localId,
+          username: (username || 'Guest').slice(0, 18),
+          durationSec: Math.max(1, Math.round(durationSec)),
+        },
+      });
+    },
+    [isConnected, localId],
+  );
+
   return {
     localId,
     isMultiplayerLive: isSupabaseConfigured && isConnected,
@@ -373,11 +484,14 @@ export function useMultiplayer({
     onlineCount,
     completedCount,
     stepCounts,
+    finishers,
+    localFinisherRank,
     hostPhase,
     presenceVersion,
     remotePlayersRef,
     sendPosition,
     sendEmote,
     broadcastPhase,
+    broadcastFinish,
   };
 }

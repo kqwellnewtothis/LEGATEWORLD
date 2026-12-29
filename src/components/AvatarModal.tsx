@@ -95,9 +95,11 @@ export function AvatarModal({
       >
         <div className="modal-header">
           <div>
-            <div className="zone-origin">LEGATE #09-32</div>
+            <div className="zone-origin">
+              {isFirstVisit ? 'LEGATE #09-32 • CASH FLOW RELAY' : 'LEGATE #09-32'}
+            </div>
             <h2 id="avatar-modal-title" className="modal-title">
-              {isFirstVisit ? 'Welcome! Customize Your Avatar' : 'Customize Avatar'}
+              {isFirstVisit ? 'Legate #09-32 • Cash Flow Relay' : 'Customize Avatar'}
             </h2>
           </div>
           <button
@@ -109,6 +111,12 @@ export function AvatarModal({
             ×
           </button>
         </div>
+
+        {isFirstVisit && (
+          <p className="welcome-tagline">
+            From buying instant noodles at Giant to closing an invoice at #09-32.
+          </p>
+        )}
 
         {/* Live Badge Preview */}
         <div className="avatar-preview-card">
@@ -205,7 +213,7 @@ export function AvatarModal({
           </div>
 
           <button id="btn-save-avatar" type="submit" className="btn-primary-save">
-            {isFirstVisit ? 'Enter #09-32' : 'Save Changes'}
+            {isFirstVisit ? 'Start Cash Flow Relay →' : 'Save Changes'}
           </button>
         </form>
       </div>

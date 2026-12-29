@@ -124,6 +124,10 @@ export function HudOverlay({
   onSendEmote,
 }: HudOverlayProps) {
   const [zonesOpen, setZonesOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 720 : false,
+  );
   const [hintDismissed, setHintDismissed] = useState(false);
   const [dpadDirs, setDpadDirs] = useState<DpadDirs>(IDLE_DPAD);
   const dpadPointerIdRef = useRef<number | null>(null);
@@ -138,6 +142,23 @@ export function HudOverlay({
   const eggMeta = nearbyEasterEgg
     ? OFFICE_EASTER_EGGS.find((e) => e.id === nearbyEasterEgg) ?? null
     : null;
+  const showTakeMeThere = !isFirstPerson;
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(max-width: 719px)');
+    const sync = () => {
+      setIsMobileViewport(mq.matches);
+      if (!mq.matches) setMobileMenuOpen(false);
+    };
+    sync();
+    if (mq.addEventListener) {
+      mq.addEventListener('change', sync);
+      return () => mq.removeEventListener('change', sync);
+    }
+    mq.addListener(sync);
+    return () => mq.removeListener(sync);
+  }, []);
 
   // Lightweight DOM-only rAF updater for Objective Compass arrow & distance (0 React re-renders)
   useEffect(() => {
@@ -198,7 +219,17 @@ export function HudOverlay({
   const handleSelectZone = (id: ZoneId) => {
     onJumpToZone(id);
     setZonesOpen(false);
+    setMobileMenuOpen(false);
   };
+
+  const cycleCameraMode = () => {
+    const order: CameraMode[] = ['isometric', 'first_person', 'overview'];
+    const nextIdx = (order.indexOf(cameraMode) + 1) % order.length;
+    onSetCameraMode(order[nextIdx]);
+  };
+
+  const mobileCameraLabel =
+    cameraMode === 'isometric' ? 'Iso' : cameraMode === 'first_person' ? '1P' : 'Map';
 
   const applyDpadFromPoint = (el: HTMLDivElement, clientX: number, clientY: number) => {
     const rect = el.getBoundingClientRect();
@@ -260,59 +291,68 @@ export function HudOverlay({
   return (
     <div className={`hud-root ${isFirstPerson ? 'hud-root-fp' : ''}`} aria-live="polite">
       {/* Top Bar */}
-      <header className="hud-topbar">
-        <div className="hud-left-stack">
-          <div id="zone-badge" className="zone-badge">
-            <span
-              className="zone-accent-bar"
-              style={{ backgroundColor: currentZone?.badgeColor ?? '#FF5E00' }}
-            />
-            <div className="zone-badge-text">
-              <div className="zone-badge-meta">
-                <span className="zone-origin">LEGATE #09-32</span>
-                {isMultiplayerLive ? (
-                  <span id="online-status-badge" className="online-pill online-pill-live">
-                    <span className="online-dot" aria-hidden="true" />
-                    {onlineCount} Online
-                  </span>
-                ) : (
-                  <span id="online-status-badge" className="online-pill online-pill-solo">
-                    Solo Preview
-                  </span>
-                )}
-                {!isOverview && currentZone?.sopTag && (
-                  <span
-                    className="zone-sop-tag"
-                    style={{ backgroundColor: currentZone.badgeColor }}
-                  >
-                    {currentZone.sopTag}
-                  </span>
-                )}
-                {isHostMode && <span className="host-badge">HOST</span>}
-              </div>
-              <h1 className="zone-title">
+      {isMobileViewport ? (
+        <header className="mobile-topbar">
+          <div className="mobile-slim-bar">
+            <div id="zone-badge" className="mobile-zone-chip">
+              <span
+                className="mobile-zone-dot"
+                style={{ backgroundColor: currentZone?.badgeColor ?? '#FF5E00' }}
+              />
+              <span className="mobile-zone-text">
                 {isOverview
-                  ? 'Full Diorama Overview'
-                  : currentZone?.label ?? 'T-Space @ Tampines'}
-              </h1>
-              <p className="zone-subtitle">
-                {isOverview
-                  ? '#09-32 Office + 4 Exterior SOP Islands'
-                  : isFirstPerson
-                    ? `1st Person • ${currentZone?.subtitle ?? 'Explore #09-32'}`
-                    : currentZone?.subtitle ?? 'Walk around the diorama'}
-              </p>
+                  ? 'Diorama Overview'
+                  : currentZone?.label ?? 'T-Space #09-32'}
+              </span>
+              {isMultiplayerLive ? (
+                <span id="online-status-badge" className="mobile-online-chip">
+                  <span className="online-dot" aria-hidden="true" />
+                  {onlineCount}
+                </span>
+              ) : (
+                <span
+                  id="online-status-badge"
+                  className="mobile-online-chip mobile-online-chip-solo"
+                >
+                  Solo
+                </span>
+              )}
+            </div>
+
+            <div className="mobile-slim-actions">
+              {isPanned && !isFirstPerson && (
+                <button
+                  id="btn-recenter"
+                  type="button"
+                  className="mobile-cam-btn"
+                  aria-label="Recenter camera"
+                  onClick={onRecenter}
+                >
+                  ◎
+                </button>
+              )}
+              <button
+                id="btn-mobile-camera"
+                type="button"
+                className="mobile-cam-btn"
+                aria-label={`Switch camera mode (currently ${mobileCameraLabel})`}
+                onClick={cycleCameraMode}
+              >
+                📷 {mobileCameraLabel}
+              </button>
+              <button
+                id="btn-mobile-menu"
+                type="button"
+                className={`mobile-menu-btn ${mobileMenuOpen ? 'mobile-menu-btn-active' : ''}`}
+                aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
+                aria-expanded={mobileMenuOpen}
+                aria-controls="mobile-menu-drawer"
+                onClick={() => setMobileMenuOpen((v) => !v)}
+              >
+                {mobileMenuOpen ? '×' : '☰'}
+              </button>
             </div>
           </div>
-
-          {!isHostMode && (
-            <JobFolderHud
-              progress={sopProgress}
-              hostPhase={hostPhase}
-              onOpenReceipt={onOpenReceipt}
-              onResetSop={onResetSop}
-            />
-          )}
 
           {!isHostMode && targetMeta && (
             <button
@@ -336,25 +376,229 @@ export function HudOverlay({
               <span ref={compassDistRef} className="compass-dist">
                 --m
               </span>
+              {showTakeMeThere && (
+                <span className="compass-cta-chip">Take Me There →</span>
+              )}
             </button>
           )}
-        </div>
+        </header>
+      ) : (
+        <header className="hud-topbar">
+          <div className="hud-left-stack">
+            <div id="zone-badge" className="zone-badge">
+              <span
+                className="zone-accent-bar"
+                style={{ backgroundColor: currentZone?.badgeColor ?? '#FF5E00' }}
+              />
+              <div className="zone-badge-text">
+                <div className="zone-badge-meta">
+                  <span className="zone-origin">LEGATE #09-32</span>
+                  {isMultiplayerLive ? (
+                    <span id="online-status-badge" className="online-pill online-pill-live">
+                      <span className="online-dot" aria-hidden="true" />
+                      {onlineCount} Online
+                    </span>
+                  ) : (
+                    <span id="online-status-badge" className="online-pill online-pill-solo">
+                      Solo Preview
+                    </span>
+                  )}
+                  {!isOverview && currentZone?.sopTag && (
+                    <span
+                      className="zone-sop-tag"
+                      style={{ backgroundColor: currentZone.badgeColor }}
+                    >
+                      {currentZone.sopTag}
+                    </span>
+                  )}
+                  {isHostMode && <span className="host-badge">HOST</span>}
+                </div>
+                <h1 className="zone-title">
+                  {isOverview
+                    ? 'Full Diorama Overview'
+                    : currentZone?.label ?? 'T-Space @ Tampines'}
+                </h1>
+                <p className="zone-subtitle">
+                  {isOverview
+                    ? '#09-32 Office + 4 Exterior SOP Islands'
+                    : isFirstPerson
+                      ? `1st Person • ${currentZone?.subtitle ?? 'Explore #09-32'}`
+                      : currentZone?.subtitle ?? 'Walk around the diorama'}
+                </p>
+              </div>
+            </div>
 
-        <div className="hud-right-stack">
-          <nav className="hud-actions" aria-label="View controls">
-            {isPanned && !isFirstPerson && (
-              <button
-                id="btn-recenter"
-                type="button"
-                className="hud-btn"
-                onClick={onRecenter}
-              >
-                Recenter
-              </button>
+            {!isHostMode && (
+              <JobFolderHud
+                progress={sopProgress}
+                hostPhase={hostPhase}
+                onOpenReceipt={onOpenReceipt}
+                onResetSop={onResetSop}
+              />
             )}
 
-            {/* 3-Way Camera Mode Segmented Control */}
-            <div className="camera-segmented" role="group" aria-label="Camera mode">
+            {!isHostMode && targetMeta && (
+              <button
+                id="objective-compass"
+                type="button"
+                className="objective-compass"
+                onClick={onWalkToTarget}
+                title={`Guide to ${targetMeta.label}`}
+              >
+                <span
+                  ref={compassArrowRef}
+                  className="compass-arrow"
+                  style={{ backgroundColor: targetMeta.color }}
+                  aria-hidden="true"
+                >
+                  ▲
+                </span>
+                <span className="compass-text">
+                  <strong>{targetMeta.shortTag}</strong> {targetMeta.label}
+                </span>
+                <span ref={compassDistRef} className="compass-dist">
+                  --m
+                </span>
+                {showTakeMeThere && (
+                  <span className="compass-cta-chip">Take Me There →</span>
+                )}
+              </button>
+            )}
+          </div>
+
+          <div className="hud-right-stack">
+            <nav className="hud-actions" aria-label="View controls">
+              {isPanned && !isFirstPerson && (
+                <button
+                  id="btn-recenter"
+                  type="button"
+                  className="hud-btn"
+                  onClick={onRecenter}
+                >
+                  Recenter
+                </button>
+              )}
+
+              {/* 3-Way Camera Mode Segmented Control */}
+              <div className="camera-segmented" role="group" aria-label="Camera mode">
+                {CAMERA_MODES.map((m) => (
+                  <button
+                    key={m.id}
+                    id={m.elementId}
+                    type="button"
+                    aria-pressed={cameraMode === m.id}
+                    className={`seg-btn ${cameraMode === m.id ? 'seg-btn-active' : ''}`}
+                    onClick={() => onSetCameraMode(m.id)}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                id="btn-mute"
+                type="button"
+                className="hud-btn hud-btn-icon"
+                aria-label={sfxMuted ? 'Unmute sound effects' : 'Mute sound effects'}
+                aria-pressed={sfxMuted}
+                onClick={onToggleMute}
+              >
+                {sfxMuted ? '🔇' : '🔊'}
+              </button>
+
+              <button
+                id="btn-customize"
+                type="button"
+                className="hud-btn hud-btn-customize"
+                onClick={onOpenCustomize}
+              >
+                <span
+                  className="btn-outfit-dot"
+                  style={{ backgroundColor: outfitSwatch }}
+                  aria-hidden="true"
+                />
+                Customize
+              </button>
+
+              <button
+                id="btn-zones"
+                type="button"
+                className={`hud-btn ${zonesOpen ? 'hud-btn-active' : ''}`}
+                aria-expanded={zonesOpen}
+                aria-controls="zones-panel"
+                onClick={() => setZonesOpen((v) => !v)}
+              >
+                Zones
+              </button>
+            </nav>
+
+            {!zonesOpen && (
+              <MiniMap
+                localPoseRef={localPoseRef}
+                remotePlayersRef={remotePlayersRef}
+                targetStation={targetStation}
+              />
+            )}
+          </div>
+        </header>
+      )}
+
+      {/* Mobile Collapsible Menu Drawer */}
+      {isMobileViewport && mobileMenuOpen && (
+        <>
+          <div
+            className="mobile-drawer-backdrop"
+            role="presentation"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+          <aside id="mobile-menu-drawer" className="mobile-menu-drawer" aria-label="Menu">
+            {!isHostMode && (
+              <JobFolderHud
+                embedded
+                progress={sopProgress}
+                hostPhase={hostPhase}
+                onOpenReceipt={() => {
+                  setMobileMenuOpen(false);
+                  onOpenReceipt();
+                }}
+                onResetSop={() => {
+                  setMobileMenuOpen(false);
+                  onResetSop();
+                }}
+              />
+            )}
+
+            <div className="mobile-drawer-row">
+              <button
+                id="btn-customize"
+                type="button"
+                className="hud-btn hud-btn-customize"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onOpenCustomize();
+                }}
+              >
+                <span
+                  className="btn-outfit-dot"
+                  style={{ backgroundColor: outfitSwatch }}
+                  aria-hidden="true"
+                />
+                Customize
+              </button>
+
+              <button
+                id="btn-mute"
+                type="button"
+                className="hud-btn hud-btn-icon"
+                aria-label={sfxMuted ? 'Unmute sound effects' : 'Mute sound effects'}
+                aria-pressed={sfxMuted}
+                onClick={onToggleMute}
+              >
+                {sfxMuted ? '🔇' : '🔊'}
+              </button>
+            </div>
+
+            <div className="camera-segmented mobile-drawer-cam" role="group" aria-label="Camera mode">
               {CAMERA_MODES.map((m) => (
                 <button
                   key={m.id}
@@ -362,62 +606,88 @@ export function HudOverlay({
                   type="button"
                   aria-pressed={cameraMode === m.id}
                   className={`seg-btn ${cameraMode === m.id ? 'seg-btn-active' : ''}`}
-                  onClick={() => onSetCameraMode(m.id)}
+                  onClick={() => {
+                    onSetCameraMode(m.id);
+                    setMobileMenuOpen(false);
+                  }}
                 >
                   {m.label}
                 </button>
               ))}
             </div>
 
-            <button
-              id="btn-mute"
-              type="button"
-              className="hud-btn hud-btn-icon"
-              aria-label={sfxMuted ? 'Unmute sound effects' : 'Mute sound effects'}
-              aria-pressed={sfxMuted}
-              onClick={onToggleMute}
-            >
-              {sfxMuted ? '🔇' : '🔊'}
-            </button>
-
-            <button
-              id="btn-customize"
-              type="button"
-              className="hud-btn hud-btn-customize"
-              onClick={onOpenCustomize}
-            >
-              <span
-                className="btn-outfit-dot"
-                style={{ backgroundColor: outfitSwatch }}
-                aria-hidden="true"
+            <div className="mobile-drawer-section">
+              <div className="zones-section-label">Mini-Map</div>
+              <MiniMap
+                embedded
+                localPoseRef={localPoseRef}
+                remotePlayersRef={remotePlayersRef}
+                targetStation={targetStation}
               />
-              Customize
-            </button>
+            </div>
 
-            <button
-              id="btn-zones"
-              type="button"
-              className={`hud-btn ${zonesOpen ? 'hud-btn-active' : ''}`}
-              aria-expanded={zonesOpen}
-              aria-controls="zones-panel"
-              onClick={() => setZonesOpen((v) => !v)}
-            >
-              Zones
-            </button>
-          </nav>
+            <div className="zones-section">
+              <div className="zones-section-label">Exterior Islands (SOP Path)</div>
+              <div className="zones-list">
+                {QUICK_JUMP_EXTERIOR_IDS.map((id) => {
+                  const z = getZoneById(id);
+                  if (!z) return null;
+                  const locked = !isHostMode && isZoneIdLockedByPhase(hostPhase, id);
+                  return (
+                    <button
+                      key={id}
+                      id={`jump-${id}`}
+                      type="button"
+                      className={`zone-item ${currentZone?.id === id ? 'zone-item-active' : ''} ${
+                        locked ? 'zone-item-locked' : ''
+                      }`}
+                      onClick={() => handleSelectZone(id)}
+                    >
+                      <span
+                        className="zone-item-swatch"
+                        style={{ backgroundColor: z.badgeColor }}
+                      />
+                      <span className="zone-item-name">
+                        {locked ? `🔒 ${z.label}` : z.label}
+                      </span>
+                      {z.sopTag && <span className="zone-item-tag">{z.sopTag}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
-          {!zonesOpen && (
-            <MiniMap
-              localPoseRef={localPoseRef}
-              remotePlayersRef={remotePlayersRef}
-              targetStation={targetStation}
-            />
-          )}
-        </div>
-      </header>
+            <div className="zones-section">
+              <div className="zones-section-label">Interior — T-Space #09-32</div>
+              <div className="zones-list">
+                {QUICK_JUMP_INTERIOR_IDS.map((id) => {
+                  const z = getZoneById(id);
+                  if (!z) return null;
+                  return (
+                    <button
+                      key={id}
+                      id={`jump-${id}`}
+                      type="button"
+                      className={`zone-item ${currentZone?.id === id ? 'zone-item-active' : ''}`}
+                      onClick={() => handleSelectZone(id)}
+                    >
+                      <span
+                        className="zone-item-swatch"
+                        style={{ backgroundColor: z.badgeColor }}
+                      />
+                      <span className="zone-item-name">{z.label}</span>
+                      {z.sopTag && <span className="zone-item-tag">{z.sopTag}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </aside>
+        </>
+      )}
 
-      {/* Quick-Jump Zones Drawer */}
-      {zonesOpen && (
+      {/* Desktop Quick-Jump Zones Drawer */}
+      {!isMobileViewport && zonesOpen && (
         <aside id="zones-panel" className="zones-panel" aria-label="Jump to zone">
           <div className="zones-section">
             <div className="zones-section-label">Exterior Islands (SOP Path)</div>

@@ -16,6 +16,7 @@ import {
 } from './lib/sfx';
 import { useMultiplayer } from './lib/useMultiplayer';
 import {
+  formatRelayTime,
   getNextTargetStation,
   isStationLockedByPhase,
   loadSopProgress,
@@ -134,7 +135,7 @@ export function App() {
     toastTimerRef.current = window.setTimeout(() => {
       setToastMessage(null);
       toastTimerRef.current = null;
-    }, 2800);
+    }, 3200);
   }, []);
 
   const handleZoneLockedToast = useCallback(() => {
@@ -146,13 +147,30 @@ export function App() {
     canvasRef.current?.triggerRemoteEmote(playerId, emoji);
   }, []);
 
+  const handleRemoteFinisher = useCallback(
+    (username: string, durationSec: number) => {
+      playSuccess();
+      showToast(`🎉 ${username} finished the Relay in ${formatRelayTime(durationSec)}!`);
+    },
+    [showToast],
+  );
+
+  const completedAtMs = useMemo(() => {
+    if (!sopProgress.completedAt) return null;
+    const ms = Date.parse(sopProgress.completedAt);
+    return Number.isFinite(ms) ? ms : null;
+  }, [sopProgress.completedAt]);
+
   const mp = useMultiplayer({
     avatarConfig,
     sopStep: sopProgress.step,
     sopCompleted: sopProgress.step >= 6,
+    relayDurationSec: sopProgress.relayDurationSec,
+    completedAtMs,
     isHostMode,
     isHostUnlocked,
     onRemoteEmote: handleRemoteEmote,
+    onRemoteFinisher: handleRemoteFinisher,
   });
 
   const targetStation = useMemo(
@@ -171,8 +189,26 @@ export function App() {
     [],
   );
 
+  const ensureRelayStarted = useCallback(() => {
+    commitProgress((prev) => {
+      if (prev.relayStartAt !== null || prev.step >= 6) return prev;
+      return { ...prev, relayStartAt: Date.now() };
+    });
+  }, [commitProgress]);
+
+  // Start Relay timer automatically if returning visitor enters without welcome modal
+  useEffect(() => {
+    if (!isHostMode && !customizeOpen && sopProgress.relayStartAt === null && sopProgress.step < 6) {
+      ensureRelayStarted();
+    }
+  }, [customizeOpen, ensureRelayStarted, isHostMode, sopProgress.relayStartAt, sopProgress.step]);
+
   const handleCompleteGiant = useCallback(() => {
-    commitProgress((prev) => ({ ...prev, giantCompleted: true }));
+    commitProgress((prev) => ({
+      ...prev,
+      giantCompleted: true,
+      relayStartAt: prev.relayStartAt ?? Date.now(),
+    }));
     playSuccess();
     canvasRef.current?.triggerLocalPopup('✓ Act 1 Done!', '#2E7D32');
     showToast('Act 1 done! Head to Step 1: Sales Counter.');
@@ -183,6 +219,7 @@ export function App() {
       ...prev,
       step: Math.max(prev.step, 1),
       docs: { ...prev.docs, SO: true, DRAWINGS: true },
+      relayStartAt: prev.relayStartAt ?? Date.now(),
     }));
     playSuccess();
     canvasRef.current?.triggerLocalPopup('+ SO + Drawings', '#FB8C00');
@@ -193,6 +230,7 @@ export function App() {
     commitProgress((prev) => ({
       ...prev,
       step: Math.max(prev.step, 2),
+      relayStartAt: prev.relayStartAt ?? Date.now(),
     }));
     playSuccess();
     canvasRef.current?.triggerLocalPopup('+ SO Printed', '#FB8C00');
@@ -204,6 +242,7 @@ export function App() {
       ...prev,
       step: Math.max(prev.step, 3),
       docs: { ...prev.docs, SYNERGIX_OK: true },
+      relayStartAt: prev.relayStartAt ?? Date.now(),
     }));
     playSuccess();
     canvasRef.current?.triggerLocalPopup('+ Synergix OK', '#0E8A72');
@@ -215,6 +254,7 @@ export function App() {
       ...prev,
       step: Math.max(prev.step, 4),
       docs: { ...prev.docs, WO: true },
+      relayStartAt: prev.relayStartAt ?? Date.now(),
     }));
     playSuccess();
     canvasRef.current?.triggerLocalPopup('+ WO + e-DO', '#D97706');
@@ -226,6 +266,7 @@ export function App() {
       ...prev,
       step: Math.max(prev.step, 5),
       docs: { ...prev.docs, SIGNED_EDO: true },
+      relayStartAt: prev.relayStartAt ?? Date.now(),
     }));
     playSuccess();
     canvasRef.current?.triggerLocalPopup('+ Signed e-DO', '#25D366');
@@ -233,24 +274,37 @@ export function App() {
   }, [commitProgress, showToast]);
 
   const handleCompleteStep6 = useCallback(() => {
+    const nowMs = Date.now();
+    const isFreshFinish = sopProgress.step < 6;
+    const computedDuration =
+      sopProgress.relayDurationSec ??
+      Math.max(1, Math.round((nowMs - (sopProgress.relayStartAt ?? nowMs)) / 1000));
+
     commitProgress((prev) => ({
       ...prev,
       step: 6,
       docs: { ...prev.docs, INVOICE: true },
-      completedAt: prev.completedAt ?? new Date().toISOString(),
+      completedAt: prev.completedAt ?? new Date(nowMs).toISOString(),
+      relayStartAt: prev.relayStartAt ?? nowMs,
+      relayDurationSec: prev.relayDurationSec ?? computedDuration,
     }));
+
+    if (isFreshFinish) {
+      mp.broadcastFinish(avatarConfig.username || 'Guest', computedDuration);
+    }
+
     playReceipt();
     canvasRef.current?.triggerLocalPopup('+ Invoice! 🧾', '#0E8A72');
     setActiveStationModal(null);
     setReceiptOpen(true);
-  }, [commitProgress]);
+  }, [avatarConfig.username, commitProgress, mp, sopProgress.relayDurationSec, sopProgress.relayStartAt, sopProgress.step]);
 
   const handleResetSop = useCallback(() => {
     playTap();
     setSopProgress(resetSopProgress());
     setActiveStationModal(null);
     setReceiptOpen(false);
-    showToast('SOP progress reset.');
+    showToast('SOP progress & Relay timer reset.');
   }, [showToast]);
 
   const handleInteractStation = useCallback(
@@ -320,18 +374,27 @@ export function App() {
     canvasRef.current?.jumpToZone(zoneId);
   }, []);
 
-  const handleSaveAvatar = useCallback((nextConfig: AvatarConfig) => {
-    playSuccess();
-    setAvatarConfig(nextConfig);
-    setIsFirstVisit(false);
+  const handleSaveAvatar = useCallback(
+    (nextConfig: AvatarConfig) => {
+      playSuccess();
+      setAvatarConfig(nextConfig);
+      setIsFirstVisit(false);
+      setCustomizeOpen(false);
+      ensureRelayStarted();
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(nextConfig));
+      } catch {
+        // Ignore storage quota errors in restricted browsing modes
+      }
+      canvasRef.current?.updateAvatarConfig(nextConfig);
+    },
+    [ensureRelayStarted],
+  );
+
+  const handleCloseAvatarModal = useCallback(() => {
     setCustomizeOpen(false);
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(nextConfig));
-    } catch {
-      // Ignore storage quota errors in restricted browsing modes
-    }
-    canvasRef.current?.updateAvatarConfig(nextConfig);
-  }, []);
+    ensureRelayStarted();
+  }, [ensureRelayStarted]);
 
   const handleVirtualMove = useCallback((right: number, forward: number) => {
     canvasRef.current?.setVirtualMove(right, forward);
@@ -437,6 +500,7 @@ export function App() {
           onlineCount={mp.onlineCount}
           completedCount={mp.completedCount}
           stepCounts={mp.stepCounts}
+          finishers={mp.finishers}
           isMultiplayerLive={mp.isMultiplayerLive}
           onSelectPreset={handleSelectCameraPreset}
         />
@@ -447,7 +511,7 @@ export function App() {
           initialConfig={avatarConfig}
           isFirstVisit={isFirstVisit}
           onSave={handleSaveAvatar}
-          onClose={() => setCustomizeOpen(false)}
+          onClose={handleCloseAvatarModal}
         />
       )}
 
@@ -470,6 +534,8 @@ export function App() {
         <ReceiptModal
           username={avatarConfig.username}
           completedAt={sopProgress.completedAt}
+          relayDurationSec={sopProgress.relayDurationSec}
+          finisherRank={mp.localFinisherRank}
           completedCount={mp.completedCount}
           onlineCount={mp.onlineCount}
           onClose={() => setReceiptOpen(false)}

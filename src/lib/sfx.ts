@@ -227,3 +227,22 @@ export function playReceipt(): void {
     });
   });
 }
+
+/** Crisp supermarket barcode scanner beep (~2480 Hz, 115ms) */
+export function playBeep(): void {
+  withReadyContext((ctx, now) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(2480, now);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.095, now + 0.008);
+    gain.gain.setValueAtTime(0.095, now + 0.092);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.115);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.125);
+  });
+}
+

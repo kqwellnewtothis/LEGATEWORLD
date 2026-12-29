@@ -1434,3 +1434,27 @@ export function createTrailChevronTexture(registry: TextureRegistry): THREE.Canv
   ctx.restore();
   return finishTexture(registry, canvas);
 }
+
+/** Vibrant supermarket promo header sign for Giant Instant Noodles display */
+export function createNoodlesPromoSignTexture(registry: TextureRegistry): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(256, 96);
+  ctx.fillStyle = '#E53935';
+  ctx.fillRect(0, 0, 256, 96);
+
+  ctx.strokeStyle = '#FDD835';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(4, 4, 248, 88);
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '800 22px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.fillText('🍜 INSTANT NOODLES', 128, 36);
+
+  ctx.fillStyle = '#FDD835';
+  ctx.font = '900 20px "Plus Jakarta Sans", Arial, sans-serif';
+  ctx.fillText('PROMO $2.95', 128, 66);
+
+  return finishTexture(registry, canvas);
+}
+

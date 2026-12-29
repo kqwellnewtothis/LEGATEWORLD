@@ -69,7 +69,6 @@ export interface MaterialPalette {
   gold: THREE.MeshStandardMaterial;
   blueJug: THREE.MeshStandardMaterial;
   iceBlue: THREE.MeshStandardMaterial;
-  salmon: THREE.MeshStandardMaterial;
   screenGlow: THREE.MeshBasicMaterial;
   synergixGlow: THREE.MeshBasicMaterial;
   whatsappGreen: THREE.MeshBasicMaterial;
@@ -288,9 +287,6 @@ export function createMaterialPalette(): MaterialPalette {
   const iceBlue = track(
     new THREE.MeshStandardMaterial({ color: 0xb3e5fc, roughness: 0.16, metalness: 0.1 }),
   );
-  const salmon = track(
-    new THREE.MeshStandardMaterial({ color: 0xf27d5f, roughness: 0.48, metalness: 0.04 }),
-  );
   const screenGlow = track(
     new THREE.MeshBasicMaterial({ map: createMonitorUiTexture(registry, 'office') }),
   );
@@ -427,7 +423,6 @@ export function createMaterialPalette(): MaterialPalette {
     gold,
     blueJug,
     iceBlue,
-    salmon,
     screenGlow,
     synergixGlow,
     whatsappGreen,

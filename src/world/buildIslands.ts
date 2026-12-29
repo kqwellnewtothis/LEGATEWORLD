@@ -9,6 +9,7 @@ import { addBox, addDioramaPlinth, addWallSegment } from './helpers';
 import type { MaterialPalette } from './materials';
 import {
   createGiantSignTexture,
+  createNoodlesPromoSignTexture,
   createProductionSignTexture,
   createShowroomSignTexture,
   createSignpostTexture,
@@ -46,6 +47,9 @@ export function buildIslands(materials: MaterialPalette): BuiltWorldPart {
 
   const giantSignMat = new THREE.MeshBasicMaterial({
     map: createGiantSignTexture(materials.registry),
+  });
+  const noodlesSignMat = new THREE.MeshBasicMaterial({
+    map: createNoodlesPromoSignTexture(materials.registry),
   });
   const showroomSignMat = new THREE.MeshBasicMaterial({
     map: createShowroomSignTexture(materials.registry),
@@ -147,12 +151,66 @@ export function buildIslands(materials: MaterialPalette): BuiltWorldPart {
   if (instProds.instanceColor) instProds.instanceColor.needsUpdate = true;
   group.add(instProds);
 
-  // Fresh Seafood counter (salmon fillets on ice — no extra filler NPC)
-  addBox(group, 2.35, 0.96, 0.82, materials.whiteFurniture, -10.85, 0.48, 2.75);
-  addBox(group, 2.25, 0.16, 0.68, materials.iceBlue, -10.85, 1.0, 2.75);
-  for (let s = 0; s < 4; s++) {
-    addBox(group, 0.34, 0.08, 0.22, materials.salmon, -11.55 + s * 0.48, 1.12, 2.75, 0.12 * s);
+  // Instant Noodles Promo Display (colorful stacked packs + promo header sign)
+  addBox(group, 2.35, 0.72, 0.82, materials.cnyRed, -10.85, 0.36, 2.75);
+  addBox(group, 2.4, 0.08, 0.88, materials.giantYellow, -10.85, 0.74, 2.75);
+  addBox(group, 0.05, 0.96, 0.05, materials.chrome, -11.72, 1.24, 2.45);
+  addBox(group, 0.05, 0.96, 0.05, materials.chrome, -9.98, 1.24, 2.45);
+  addBox(group, 1.94, 0.6, 0.06, materials.cnyRed, -10.85, 1.68, 2.45);
+  const noodlesHeaderF = new THREE.Mesh(new THREE.PlaneGeometry(1.88, 0.54), noodlesSignMat);
+  noodlesHeaderF.position.set(-10.85, 1.68, 2.49);
+  const noodlesHeaderB = new THREE.Mesh(new THREE.PlaneGeometry(1.88, 0.54), noodlesSignMat);
+  noodlesHeaderB.rotation.y = Math.PI;
+  noodlesHeaderB.position.set(-10.85, 1.68, 2.41);
+  group.add(noodlesHeaderF, noodlesHeaderB);
+
+  const noodleGeo = new THREE.BoxGeometry(0.24, 0.16, 0.18);
+  const noodleMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.45,
+    metalness: 0.04,
+  });
+  const noodlePalette = [0xfdd835, 0xe53935, 0xff5e00, 0xfb8c00];
+  const instNoodles = new THREE.InstancedMesh(noodleGeo, noodleMat, 24);
+  let ni = 0;
+  // Base row (6 x 2 = 12 packs)
+  for (let row = 0; row < 2; row++) {
+    for (let col = 0; col < 6; col++) {
+      dummy.position.set(-11.55 + col * 0.28, 0.86, 2.6 + row * 0.26);
+      dummy.rotation.set(0, ((col + row) % 2) * 0.08 - 0.04, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      instNoodles.setMatrixAt(ni, dummy.matrix);
+      colorTmp.setHex(noodlePalette[(col + row) % noodlePalette.length]);
+      instNoodles.setColorAt(ni, colorTmp);
+      ni++;
+    }
   }
+  // Middle row (4 x 2 = 8 packs)
+  for (let row = 0; row < 2; row++) {
+    for (let col = 0; col < 4; col++) {
+      dummy.position.set(-11.27 + col * 0.28, 1.03, 2.62 + row * 0.24);
+      dummy.rotation.set(0, ((col - row) % 2) * 0.07, 0);
+      dummy.updateMatrix();
+      instNoodles.setMatrixAt(ni, dummy.matrix);
+      colorTmp.setHex(noodlePalette[(col + row + 2) % noodlePalette.length]);
+      instNoodles.setColorAt(ni, colorTmp);
+      ni++;
+    }
+  }
+  // Top promo pyramid row (4 packs)
+  for (let col = 0; col < 4; col++) {
+    dummy.position.set(-11.27 + col * 0.28, 1.2, 2.74);
+    dummy.rotation.set(0, (col % 2 === 0 ? 1 : -1) * 0.09, 0);
+    dummy.updateMatrix();
+    instNoodles.setMatrixAt(ni, dummy.matrix);
+    colorTmp.setHex(col % 2 === 0 ? 0xfdd835 : 0xe53935);
+    instNoodles.setColorAt(ni, colorTmp);
+    ni++;
+  }
+  instNoodles.instanceMatrix.needsUpdate = true;
+  if (instNoodles.instanceColor) instNoodles.instanceColor.needsUpdate = true;
+  group.add(instNoodles);
 
   // Glowing POS Cashier Lane
   addBox(group, 1.05, 0.86, 2.2, materials.darkDesk, -5.85, 0.43, 6.2);
